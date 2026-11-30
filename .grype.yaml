@@ -501,7 +501,7 @@ ignore:
 # which Grype doesn't recognise.
   - vulnerability: CVE-2026-99362
     package:
-      name: kernel-*
+      name: kernel-.*
   - vulnerability: CVE-2026-99362
     package:
       name: python3-perf
