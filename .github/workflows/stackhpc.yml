@@ -207,7 +207,46 @@ jobs:
         env:
           PYTHON_VERSION: python3 # overrides os-release discovery logic
 
-      - name: Reimage login and control nodes to image in current branch
+      - name: Check for GPU-relevant changes
+        id: check_gpu_changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # TODO: think about non-PR events
+        # TODO: remove extra workflow from triggers? Just using for testing.
+        run: |
+          if [[ -z "$BASE_REF" ]]; then
+            # Not a pull_request event (push/dispatch etc.), so no filter
+            echo "gpu_changes=false" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet "origin/$BASE_REF...HEAD" -- \
+              .github/workflows/extra.yml \
+              ansible/roles/cuda/ \
+              ansible/roles/slurm_recompile/ \
+              ansible/roles/hpctests/tasks/build-gpuburn.yml \
+              ansible/roles/hpctests/tasks/run-gpuburn.yml; then
+            echo "gpu_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gpu_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set tofu variable for GPU node deployment
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        run: |
+          echo "TF_VAR_gpu_node_count=2" > .environments/stackhpc/tofu/gpu.auto.tfvars
+
+      - name: Wait for GPU image
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        timeout-minutes: 120
+        run: |
+          . venv/bin/activate
+          . environments/.stackhpc/activate
+          until [[ "$(openstack image show "$GPU_IMAGE_NAME" -f value -c status 2>/dev/null)" == "active" ]]; do
+            echo "Waiting for GPU image ${GPU_IMAGE_NAME} to be available..."
+            sleep 30
+          done
+        env:
+          GPU_IMAGE_NAME: openhpc-extra-${{ matrix.os_version}}-PR${{ github.event.pull_request.number }}
+
+      - name: Update infra to current branch (reimage login/control nodes, conditionally deploy GPUs)
         id: reimage_non_compute
         run: |
           . venv/bin/activate
@@ -228,15 +267,19 @@ jobs:
           ansible all -m wait_for_connection
           ansible-playbook ansible/adhoc/generate-passwords.yml
           ansible-playbook -v ansible/site.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
+          ansible-playbook -v ansible/ci/check_slurm.yml -e "check_slurm_gpu_node_count=${GPU_NODE_COUNT}"
+        env:
+          GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
       - name: Reimage compute nodes to image in current branch using slurm
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
           ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
+          ansible-playbook -v ansible/ci/check_slurm.yml -e "check_slurm_gpu_node_count=${GPU_NODE_COUNT}"
           ansible-playbook -v ansible/ci/check_compute_rebuild.yml
+        env:
+          GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
       - name: Check sacct state survived reimage to current branch
         run: |
@@ -255,6 +298,13 @@ jobs:
           . venv/bin/activate
           . environments/.stackhpc/activate
           ansible-playbook -vv ansible/adhoc/hpctests.yml --skip-tags hpctests-gpu
+
+      - name: Run GPU tests in current branch
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        run: |
+          . venv/bin/activate
+          . environments/.stackhpc/activate
+          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags hpctests-gpu
 
       - name: Run EESSI tests
         run: |
