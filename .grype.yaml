@@ -506,13 +506,32 @@ ignore:
     package:
       name: python3-perf
 
-# CVE-2026-137199: cross-spawn cmd.exe parsing vulnerability
+# CVE-2026-137199 / GHSA-ghv9-86vm-4v8m: cross-spawn cmd.exe parsing vulnerability
 # Windows only, package not present on disk via
 #   find /opt/jupyter-py312 -path '*node_modules/cross-spawn*' -name package.json
   - vulnerability: GHSA-ghv9-86vm-4v8m
     package:
       name: cross-spawn
       location: opt/jupyter-py312/lib/python3.12/site-packages/jupyterlab/staging/yarn.lock
+
+# CVE-2026-140016 / GHSA-pf93-24xc-xgxc: parsing flaw in websocket-driver
+# Claude-assisted review on image shows gem is a transitive Rails dependency and
+# ActionCable is disabled in the dashboard and myjobs config/application.rb,
+# and no OOD code calls WebSocket::Driver. OOD's WebSocket traffic goes through
+# the Node shell app and websockify. All PUN traffic needs Apache login first.
+# Clears once an upstream OOD release ships websocket-driver ≥ 0.9.0.
+  - vulnerability: GHSA-pf93-24xc-xgxc
+    package:
+      name: websocket-driver
+      location: opt/ood/ondemand/root/usr/share/gems/3.3/ondemand/4.1.4-1/specifications/websocket-driver-0.8.0.gemspec
+  - vulnerability: GHSA-pf93-24xc-xgxc
+    package:
+      name: websocket-driver
+      location: var/www/ood/apps/sys/dashboard/Gemfile.lock
+  - vulnerability: GHSA-pf93-24xc-xgxc
+    package:
+      name: websocket-driver
+      location: var/www/ood/apps/sys/myjobs/Gemfile.lock
 
 # Exclude podman images from scan, pending MySQL+OpenSearch+Filebeat upgrade
 # NB: these do not even show in grype's ignored matches
