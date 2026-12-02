@@ -240,6 +240,7 @@ build {
       image_name = local.full_image_name
       description = var.description
       inventory_groups = var.inventory_groups
+      image_size = var.volume_size
     }
   }
 }
