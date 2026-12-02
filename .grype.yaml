@@ -506,6 +506,14 @@ ignore:
     package:
       name: python3-perf
 
+# CVE-2026-137199: cross-spawn cmd.exe parsing vulnerability
+# Windows only, package not present on disk via
+#   find /opt/jupyter-py312 -path '*node_modules/cross-spawn*' -name package.json
+  - vulnerability: GHSA-ghv9-86vm-4v8m
+    package:
+      name: cross-spawn
+      location: opt/jupyter-py312/lib/python3.12/site-packages/jupyterlab/staging/yarn.lock
+
 # Exclude podman images from scan, pending MySQL+OpenSearch+Filebeat upgrade
 # NB: these do not even show in grype's ignored matches
 exclude:
