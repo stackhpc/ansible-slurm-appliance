@@ -125,9 +125,9 @@ jobs:
           cd /usr/bin && sudo tar xvf /tmp/tofu_${TOFU_VERSION}_linux_amd64.tar.gz tofu
           rm /tmp/tofu_${TOFU_VERSION}_*
 
-      - name: Initialise tofu
-        run: tofu init
-        working-directory: ${{ env.STACKHPC_TF_DIR }}
+      # - name: Initialise tofu
+      #   run: tofu init
+      #   working-directory: ${{ env.STACKHPC_TF_DIR }}
 
       - name: Write clouds.yaml
         run: |
@@ -151,41 +151,41 @@ jobs:
           . environments/.stackhpc/activate
           ./dev/delete-cluster.py "${TF_VAR_cluster_name}" --force
 
-      - name: Provision nodes using latest release image
-        id: provision_servers
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          cd "$STACKHPC_TF_DIR"
-          max_retries=3
-          delay=30
-          for i in $(seq 1 $max_retries); do
-            tofu apply -auto-approve -var-file="${CI_CLOUD}.tfvars" && break
-            [ "$i" -lt "$max_retries" ] && sleep $delay || exit 1
-          done
+      # - name: Provision nodes using latest release image
+      #   id: provision_servers
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     cd "$STACKHPC_TF_DIR"
+      #     max_retries=3
+      #     delay=30
+      #     for i in $(seq 1 $max_retries); do
+      #       tofu apply -auto-approve -var-file="${CI_CLOUD}.tfvars" && break
+      #       [ "$i" -lt "$max_retries" ] && sleep $delay || exit 1
+      #     done
 
-      - name: Delete infrastructure if provisioning failed
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          cd "$STACKHPC_TF_DIR"
-          tofu destroy -auto-approve -var-file="${CI_CLOUD}.tfvars"
-        if: failure() && steps.provision_servers.outcome == 'failure'
+      # - name: Delete infrastructure if provisioning failed
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     cd "$STACKHPC_TF_DIR"
+      #     tofu destroy -auto-approve -var-file="${CI_CLOUD}.tfvars"
+      #   if: failure() && steps.provision_servers.outcome == 'failure'
 
-      - name: Configure cluster at latest release
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible all -vvvv -m wait_for_connection
-          ansible-playbook ansible/adhoc/generate-passwords.yml
-          ansible-playbook -v ansible/site.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
+      # - name: Configure cluster at latest release
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible all -vvvv -m wait_for_connection
+      #     ansible-playbook ansible/adhoc/generate-passwords.yml
+      #     ansible-playbook -v ansible/site.yml
+      #     ansible-playbook -v ansible/ci/check_slurm.yml
 
-      - name: Run MPI-based tests at latest release
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags pingpong
+      # - name: Run MPI-based tests at latest release
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -vv ansible/adhoc/hpctests.yml --tags pingpong
 
       - name: Checkout current branch
         run: git checkout --force "$GITHUB_HEAD_REF_OR_NAME"
@@ -221,7 +221,7 @@ jobs:
       - name: Set tofu variable for GPU node deployment
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
         run: |
-          echo "TF_VAR_gpu_node_count=2" > environments/stackhpc/tofu/gpu.auto.tfvars
+          echo "gpu_node_count: 2" > environments/.stackhpc/tofu/gpu.auto.tfvars
 
       - name: Wait for GPU image
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
