@@ -221,7 +221,7 @@ jobs:
       - name: Set tofu variable for GPU node deployment
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
         run: |
-          echo "TF_VAR_gpu_node_count=2" > .environments/stackhpc/tofu/gpu.auto.tfvars
+          echo "TF_VAR_gpu_node_count=2" > environments/stackhpc/tofu/gpu.auto.tfvars
 
       - name: Wait for GPU image
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
