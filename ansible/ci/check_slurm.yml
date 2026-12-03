@@ -2,6 +2,16 @@
 - hosts: login:!builder # won't have a slurm control daemon when in build
   become: false
   gather_facts: false
+  vars:
+    # check_slurm_gpu_node_count: provided by caller
+    # work around jinja evaulation always returning a string
+    _gpu: >-
+      {%- set ngpu = check_slurm_gpu_node_count | default(0) | int -%}
+      {{ {
+        'num_nodes': ngpu,
+        'nodeexpr': openhpc_cluster_name ~ '-[' ~ ('0' if ngpu == 1 else '0-' ~ (ngpu - 1)) ~ ']',
+        'state': 'n/a' if ngpu == 0 else 'idle'
+      } }}
   tasks:
     - name: Run sinfo
       # partition (w/ * for default), nodes, partition state, number nodes, compact node state
@@ -13,10 +23,7 @@
       retries: 200
       delay: 5
       vars:
-        _gpu_num_nodes: "{{ check_slurm_gpu_node_count | default(0) | int }}"
-        _gpu_nodeexpr: "{{ openhpc_cluster_name }}-[{{ '0' if _gpu_num_nodes == 1 else ('0-' ~ (_gpu_num_nodes - 1) | string) }}]" # doesn't handle 0 or >10 nodes
-        _gpu_state: "{{ 'n/a' if _gpu_num_nodes == 0 else 'idle' }}"
         expected_sinfo:
           - "extra  up 0 n/a" # always empty partition in CI
-          - "gpu {{ ' '  if _gpu_num_nodes == 0 else _gpu_nodeexpr }}"
+          - "gpu {{ ' '  if _gpu.num_nodes == '0' else _gpu.nodeexpr }}"
           - "standard* {{ openhpc_cluster_name }}-compute-[0-1] up 2 idle"
