@@ -277,6 +277,14 @@ jobs:
           echo "$IMAGE_ID" > image-id.txt
           echo "$IMAGE_NAME" > image-name.txt
 
+      - name: Set min_disk on image
+        run: |
+          . venv/bin/activate
+          IMAGE_ID=$(jq --raw-output '.builds[-1].artifact_id' packer/packer-manifest.json)
+          openstack image set --min-disk "$MATRIX_BUILD_VOLUME_SIZE" "$IMAGE_ID"
+        env:
+          MATRIX_BUILD_VOLUME_SIZE: ${{ matrix.build.volume_size }}
+
       - name: Upload manifest artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
