@@ -110,7 +110,7 @@ module "cluster" {
       #nodes = ["extra-0", "extra-1"]
       flavor = var.other_node_flavor
     }
-    gpu = {
+    cuda = {
       nodes  = [for i in range(var.gpu_node_count) : "gpu-${i}"]
       flavor = var.gpu_node_flavor
     }

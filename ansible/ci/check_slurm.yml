@@ -3,7 +3,7 @@
   become: false
   gather_facts: false
   vars:
-    gpu_nodes: "{{ groups.gpu }}"
+    gpu_nodes: "{{ groups.cuda }}"
     gpu_nodeexpr: >- # only used when gpu_nodes is non-empty
       {{ openhpc_cluster_name }}-[{{ ('0' if gpu_nodes | length == 1 else '0-' ~ (gpu_nodes | length - 1)) }}]
     gpu_nodestate: "{{ 'n/a' if gpu_nodes | length == 0 else 'idle' }}"

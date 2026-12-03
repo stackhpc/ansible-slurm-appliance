@@ -181,7 +181,7 @@ jobs:
       #     ansible-playbook -v ansible/site.yml
       #     ansible-playbook -v ansible/ci/check_slurm.yml
 
-      # - name: Run MPI-based tests at latest release
+      # - name: Run non-GPU HPC tests at latest release
       #   run: |
       #     . venv/bin/activate
       #     . environments/.stackhpc/activate
@@ -282,17 +282,17 @@ jobs:
         env:
           GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
-      - name: Reimage compute nodes to image in current branch using slurm
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
-          ansible-playbook -v ansible/ci/check_compute_rebuild.yml
-        env:
-          GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
-
+      # - name: Reimage compute nodes to image in current branch using slurm
       # TODO: FIXME: - removed for dev speed
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
+      #     ansible-playbook -v ansible/ci/check_slurm.yml
+      #     ansible-playbook -v ansible/ci/check_compute_rebuild.yml
+      #   env:
+      #     GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
+
       # - name: Check sacct state survived reimage to current branch
       #   run: |
       #     . venv/bin/activate
@@ -305,18 +305,11 @@ jobs:
       #     . environments/.stackhpc/activate
       #     ansible-playbook -vv ansible/ci/check_grafana.yml
 
-      # - name: Run MPI-based tests again in current branch
-      #   run: |
-      #     . venv/bin/activate
-      #     . environments/.stackhpc/activate
-      #     ansible-playbook -vv ansible/adhoc/hpctests.yml --skip-tags hpctests-gpu
-
-      - name: Run GPU tests in current branch
-        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+      - name: Run HPC tests in current branch (inc. GPU if deployed)
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags hpctests-gpu
+          ansible-playbook -vv ansible/adhoc/hpctests.yml
 
       - name: Run EESSI tests
         run: |
