@@ -17,6 +17,12 @@ jobs:
     runs-on: ${{ vars.CI_CLOUD == 'LEAFCLOUD' && 'ansible-slurm-appliance' || 'ubuntu-24.04' }}
     permissions:
       contents: read
+    concurrency:
+      # Serialise jobs using cluster name based on PR or job ID (see TF_VAR_cluster_name below).
+      # When main.yml cancels an old run on a new push, the old job still runs its
+      # teardown; this makes the new job wait for that rather than racing it.
+      group: slurmci-${{ matrix.os_version }}-${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.run_number }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false # allow other matrix jobs to continue even if one fails
       matrix:
@@ -26,7 +32,8 @@ jobs:
     env:
       ANSIBLE_FORCE_COLOR: 'true'
       OS_CLOUD: openstack
-      TF_VAR_cluster_name: slurmci-${{ matrix.os_version }}-${{ github.run_number }}
+      # Cluster named -PRX where X=PR number inside PRs and -R where R=run number otherwise
+      TF_VAR_cluster_name: slurmci-${{ matrix.os_version }}-${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.run_number }}
       CI_CLOUD: ${{ vars.CI_CLOUD }} # default from repo settings
       TF_VAR_os_version: ${{ matrix.os_version }}
       STACKHPC_TF_DIR: environments/.stackhpc/tofu
@@ -149,7 +156,7 @@ jobs:
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
-          ./dev/delete-cluster.py "${TF_VAR_cluster_name}" --force
+          ./dev/delete-cluster.py "${TF_VAR_cluster_name}-" --force
 
       # - name: Provision nodes using latest release image
       #   id: provision_servers
