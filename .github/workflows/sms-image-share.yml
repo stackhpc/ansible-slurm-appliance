@@ -1,0 +1,71 @@
+name: Share CI images into SMS projects
+'on':
+  workflow_dispatch:
+    # checkov:skip=CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+    inputs:
+      project:
+        description: 'The project (username) to share the CI images with'
+        required: true
+        type: string
+      distro:
+        description: 'The distro to share the CI images for'
+        required: true
+        type: choice
+        default: RL9
+        options:
+          - RL8
+          - RL9
+
+permissions: {}
+
+jobs:
+  sms-image-share:
+    runs-on: ubuntu-24.04
+    concurrency: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.project }}
+    env:
+      OS_CLOUD: openstack
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Setup python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+
+      - name: Write clouds.yaml
+        run: |
+          mkdir -p ~/.config/openstack/
+          echo "$SECRETS_CLOUD" > ~/.config/openstack/clouds.yaml
+        shell: bash
+        env:
+          SECRETS_CLOUD: ${{ secrets.SMS_CLOUDS_YAML }} # zizmor: ignore[overprovisioned-secrets]
+
+      - name: Cache pip
+        # Don't cache galaxy/requirements.yml as during dev its common for this
+        # to use branch names
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ hashFiles('requirements.txt') }}
+
+      - name: Setup venv
+        run: |
+          python3 -m venv venv
+          . venv/bin/activate
+          pip install -U pip
+          pip install -r <(grep -E 'python-openstackclient|openstacksdk' requirements.txt)
+        shell: bash
+
+      - name: Share image
+        run: |
+          . venv/bin/activate
+          image=$(jq -r ".cluster_image.${DISTRO}" environments/.stackhpc/tofu/cluster_image.auto.tfvars.json)
+          [ "$image" != null ] || exit 1
+          openstack image set --shared "${image}"
+          openstack image add project "${image}" "${PROJECT}"
+        env:
+          PROJECT: ${{ github.event.inputs.project }}
+          DISTRO: ${{ github.event.inputs.distro }}
