@@ -198,25 +198,34 @@ jobs:
           PYTHON_VERSION: python3 # overrides os-release discovery logic
 
       - name: Check for GPU-relevant changes
+        # This checks the diff for the whole PR
         id: check_gpu_changes
         env:
           BASE_REF: ${{ github.base_ref }}
-        # TODO: think about non-PR events
-        # TODO: remove extra workflow from triggers? Just using for testing.
+        # TODO: remove extra.yml workflow from triggers? Just using for testing.
         run: |
+          # Git pathspecs triggering GPU testing - NB: quote these to avoid shell expansion!
+          paths=(
+            '.github/workflows/extra.yml'
+            'ansible/roles/cuda/**'
+            'ansible/roles/slurm_recompile/**'
+            'ansible/roles/hpctests/tasks/build-gpuburn.yml'
+            'ansible/roles/hpctests/tasks/run-gpuburn.yml'
+          )
+
           if [[ -z "$BASE_REF" ]]; then
             # Not a pull_request event (push/dispatch etc.), so no filter
+            echo "Not a pull request - no GPU changes"
             echo "gpu_changes=false" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet "origin/$BASE_REF...HEAD" -- \
-              .github/workflows/extra.yml \
-              ansible/roles/cuda/ \
-              ansible/roles/slurm_recompile/ \
-              ansible/roles/hpctests/tasks/build-gpuburn.yml \
-              ansible/roles/hpctests/tasks/run-gpuburn.yml; then
-            echo "gpu_changes=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "gpu_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+
+          range="origin/${BASE_REF}...HEAD"  # whole PR
+          echo "Comparing ${range}"
+          changed=$(git diff --name-only "$range" -- "${paths[@]}")
+          echo "Matching changed files:"
+          echo "$changed"
+          echo "gpu_changes=$([[ -n $changed ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Set tofu variable for GPU node deployment
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'

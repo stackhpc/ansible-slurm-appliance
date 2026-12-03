@@ -58,7 +58,7 @@ jobs:
       # events and always diffs the whole PR.
       - id: filter
         run: |
-          # Git pathspecs triggering a build:
+          # Git pathspecs triggering a build - NB: quote these to avoid shell expansion!
           paths=(
             'environments/.stackhpc/tofu/cluster_image.auto.tfvars.json'
             'ansible/roles/doca/**'
