@@ -118,7 +118,7 @@ module "cluster" {
     cuda = {
       # Only deploy GPU nodes if the flavor is defined (via cloud .tfvars file) AND
       # there's a non-zero node count (CI writes an .auto.tfvars file)
-      nodes    = gpu_node_flavor == null ? [] : [for i in range(var.gpu_node_count) : "gpu-${i}"]
+      nodes    = var.gpu_node_flavor == null ? [] : [for i in range(var.gpu_node_count) : "gpu-${i}"]
       flavor   = var.gpu_node_flavor
       image_id = var.gpu_image_id
     }
