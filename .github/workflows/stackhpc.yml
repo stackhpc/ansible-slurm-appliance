@@ -269,7 +269,7 @@ jobs:
           ansible all -m wait_for_connection
           ansible-playbook ansible/adhoc/generate-passwords.yml
           ansible-playbook -v ansible/site.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml -e "check_slurm_gpu_node_count=${GPU_NODE_COUNT}"
+          ansible-playbook -v ansible/ci/check_slurm.yml
         env:
           GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
@@ -278,7 +278,7 @@ jobs:
           . venv/bin/activate
           . environments/.stackhpc/activate
           ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml -e "check_slurm_gpu_node_count=${GPU_NODE_COUNT}"
+          ansible-playbook -v ansible/ci/check_slurm.yml
           ansible-playbook -v ansible/ci/check_compute_rebuild.yml
         env:
           GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
