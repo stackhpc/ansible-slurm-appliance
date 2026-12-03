@@ -37,10 +37,10 @@ jobs:
       matrix: # build RL8, RL9
         build:
           - image_name: openhpc-RL8
-            source_image_name: base-RL8-261124-1711-67b97110
+            source_image_name: base-RL8-261203-0927-0dd3ff2c
             inventory_groups: fatimage,sbom
           - image_name: openhpc-RL9
-            source_image_name: base-RL9-261124-1711-67b97110
+            source_image_name: base-RL9-261203-0927-0dd3ff2c
             inventory_groups: fatimage,sbom
     env:
       ANSIBLE_FORCE_COLOR: 'true'
