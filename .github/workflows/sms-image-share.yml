@@ -4,7 +4,7 @@ name: Share CI images into SMS projects
     # checkov:skip=CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
     inputs:
       project:
-        description: 'The project (username) to share the CI images with'
+        description: 'The project ID to share the CI images with'
         required: true
         type: string
       distro:
@@ -62,10 +62,13 @@ jobs:
       - name: Share image
         run: |
           . venv/bin/activate
-          image=$(jq -r ".cluster_image.${DISTRO}" environments/.stackhpc/tofu/cluster_image.auto.tfvars.json)
-          [ "$image" != null ] || exit 1
-          openstack image set --shared "${image}"
-          openstack image add project "${image}" "${PROJECT}"
+          image_name=$(jq -r ".cluster_image.${DISTRO}" environments/.stackhpc/tofu/cluster_image.auto.tfvars.json)
+          [ "$image_name" != null ] || { echo "No cluster_image entry for ${DISTRO}" >&2; exit 1; }
+          image_id=$(openstack image show --format value -c ID "$image_name") || exit
+          openstack image set --shared "${image_id}"
+          openstack image add project "${image_id}" "${PROJECT}"
+          echo "::notice title=Next step::Run openstack image set --accept ${image_id} in project ${PROJECT}"
+          echo "Now run \`openstack image set --accept ${image_id}\` in project ${PROJECT}" >> "$GITHUB_STEP_SUMMARY"
         env:
           PROJECT: ${{ github.event.inputs.project }}
           DISTRO: ${{ github.event.inputs.distro }}
