@@ -24,6 +24,7 @@ locals {
     git_commit = data.git-commit.cwd-head.hash
     timestamp = formatdate("YYMMDD-hhmm", timestamp())
     image_name_version = var.image_name_version == "auto" ? "-${local.timestamp}-${substr(local.git_commit, 0, 8)}" : var.image_name_version
+    full_image_name = "${var.image_name}${local.image_name_version}"
 }
 
 # Path pointing to root of repository - automatically set by environment variable PKR_VAR_repo_root
@@ -167,6 +168,12 @@ variable "image_name_version" {
   default = "auto"
 }
 
+variable "description" {
+  type = string
+  description = "Description for this image"
+  default = ""
+}
+
 source "openstack" "openhpc" {
   # Build VM:
   flavor = var.flavor
@@ -210,7 +217,7 @@ source "openstack" "openhpc" {
 build {
 
   source "source.openstack.openhpc" {
-    image_name = "${var.image_name}${local.image_name_version}"
+    image_name = local.full_image_name
   }
 
   provisioner "ansible" {
@@ -229,7 +236,11 @@ build {
   post-processor "manifest" {
     output = "${var.manifest_output_path}"
     custom_data  = {
-      source = "${source.name}"
+      source = source.name
+      image_name = local.full_image_name
+      description = var.description
+      inventory_groups = var.inventory_groups
+      image_size = var.volume_size
     }
   }
 }
