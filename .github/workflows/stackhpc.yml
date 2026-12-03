@@ -241,6 +241,7 @@ jobs:
           set -o pipefail
           . venv/bin/activate
           . environments/.stackhpc/activate
+
           while true; do
             count=$(openstack image list --name "$GPU_IMAGE_NAME" -f value | wc -l)
             if (( count > 1 )); then
@@ -256,10 +257,19 @@ jobs:
             fi
             sleep 30
           done
+
           image_id=$(openstack image show --format value -c ID "${GPU_IMAGE_NAME}") || exit
           echo "GPU image ID: $image_id"
+
+          image_min_disk=$(openstack image show --format value -c min_disk "${GPU_IMAGE_NAME}") || exit
+          if (( image_min_disk == 0 )); then
+            echo "::error::Image ${GPU_IMAGE_NAME} ($image_id) has min_disk == 0."
+            exit 1
+          fi
+
           echo "gpu_node_count = 2" > environments/.stackhpc/tofu/gpu.auto.tfvars
           printf 'gpu_image_id = "%s"\n' "$image_id" >> environments/.stackhpc/tofu/gpu.auto.tfvars
+          printf 'gpu_root_volume_size = "%s"\n' "$image_min_disk" >> environments/.stackhpc/tofu/gpu.auto.tfvars
         env:
           GPU_IMAGE_NAME: openhpc-extra-${{ matrix.os_version}}-PR${{ github.event.pull_request.number }}
 
