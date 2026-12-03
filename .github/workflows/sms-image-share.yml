@@ -1,6 +1,7 @@
 name: Share CI images into SMS projects
 'on':
   workflow_dispatch:
+    # checkov:skip=CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
     inputs:
       project:
         description: 'The project (username) to share the CI images with'
@@ -11,7 +12,7 @@ name: Share CI images into SMS projects
         required: true
         type: choice
         default: RL9
-        choices:
+        options:
           - RL8
           - RL9
 
@@ -20,7 +21,9 @@ permissions: {}
 jobs:
   sms-image-share:
     runs-on: ubuntu-24.04
-    concurrency: ${{ github.workflow }}-${{ github.ref }}
+    concurrency: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.project }}
+    env:
+      OS_CLOUD: openstack
     steps:
       - name: Checkout repo
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -38,7 +41,7 @@ jobs:
           echo "$SECRETS_CLOUD" > ~/.config/openstack/clouds.yaml
         shell: bash
         env:
-          SECRETS_CLOUD: ${{ SMS_CLOUDS_YAML }} # zizmor: ignore[overprovisioned-secrets]
+          SECRETS_CLOUD: ${{ secrets.SMS_CLOUDS_YAML }} # zizmor: ignore[overprovisioned-secrets]
 
       - name: Cache pip
         # Don't cache galaxy/requirements.yml as during dev its common for this
@@ -60,6 +63,7 @@ jobs:
         run: |
           . venv/bin/activate
           image=$(jq -r ".cluster_image.${DISTRO}" environments/.stackhpc/tofu/cluster_image.auto.tfvars.json)
+          [ "$image" != null ] || exit 1
           openstack image set --shared "${image}"
           openstack image add project "${image}" "${PROJECT}"
         env:
