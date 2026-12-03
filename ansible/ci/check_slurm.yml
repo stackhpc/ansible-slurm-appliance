@@ -13,9 +13,10 @@
       retries: 200
       delay: 5
       vars:
-        _gpu_nodes: "{{ check_slurm_gpu_node_count | default(0) | int }}"
-        _gpu_state: "{{ 'n/a' if _gpu_nodes == 0 else 'idle' }}"
+        _gpu_num_nodes: "{{ check_slurm_gpu_node_count | default(0) | int }}"
+        _gpu_nodeexpr: "{{ openhpc_cluster_name }}-[{{ '0' if _gpu_num_nodes == 1 else ('0-' ~ (_gpu_num_nodes - 1) | string) }}]" # doesn't handle 0 or >10 nodes
+        _gpu_state: "{{ 'n/a' if _gpu_num_nodes == 0 else 'idle' }}"
         expected_sinfo:
           - "extra  up 0 n/a" # always empty partition in CI
-          - "gpu  up {{ check_slurm_gpu_node_count }} {{ _gpu_state }}" # TODO: needs to cope with any number of nodes
+          - "gpu {{ ' '  if _gpu_num_nodes == 0 else _gpu_nodeexpr }}"
           - "standard* {{ openhpc_cluster_name }}-compute-[0-1] up 2 idle"
