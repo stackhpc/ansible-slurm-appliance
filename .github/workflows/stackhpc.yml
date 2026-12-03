@@ -227,10 +227,22 @@ jobs:
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
         timeout-minutes: 120
         run: |
+          set -o pipefail
           . venv/bin/activate
           . environments/.stackhpc/activate
-          until [[ "$(openstack image show "$GPU_IMAGE_NAME" -f value -c status 2>/dev/null)" == "active" ]]; do
-            echo "Waiting for GPU image ${GPU_IMAGE_NAME} to be available..."
+          while true; do
+            count=$(openstack image list --name "$GPU_IMAGE_NAME" -f value | wc -l)
+            if (( count > 1 )); then
+              echo "::error::Found ${count} images named '${GPU_IMAGE_NAME}', expected one"
+              openstack image list --name "$GPU_IMAGE_NAME"
+              exit 1
+            elif (( count == 1 )); then
+              status=$(openstack image show "$GPU_IMAGE_NAME" -f value -c status)
+              [[ "$status" == "active" ]] && break
+              echo "GPU image ${GPU_IMAGE_NAME} is '${status}', waiting..."
+            else
+              echo "Waiting for GPU image ${GPU_IMAGE_NAME} to be created..."
+            fi
             sleep 30
           done
         env:
