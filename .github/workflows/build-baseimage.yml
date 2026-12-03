@@ -38,10 +38,10 @@ jobs:
         build:
           - image_name: base-RL8
             source_image_name: Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2
-            inventory_groups: selinux,squid,dnf_repos,podman,update,systemtap,eessi,baseimage
+            inventory_groups: baseimage,dnf_repos,update,selinux,systemtap
           - image_name: base-RL9
             source_image_name: Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64
-            inventory_groups: update,baseimage
+            inventory_groups: baseimage,dnf_repos,update,selinux,systemtap
     env:
       ANSIBLE_FORCE_COLOR: 'true'
       OS_CLOUD: openstack
