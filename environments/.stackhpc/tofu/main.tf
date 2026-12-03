@@ -65,6 +65,11 @@ variable "gpu_node_count" {
   default = 0
 }
 
+variable "gpu_image_id" {
+  type    = string
+  default = null
+}
+
 # tflint-ignore: terraform_typed_variables
 variable "volume_backed_instances" {
   default = false
@@ -111,8 +116,11 @@ module "cluster" {
       flavor = var.other_node_flavor
     }
     cuda = {
-      nodes  = [for i in range(var.gpu_node_count) : "gpu-${i}"]
-      flavor = var.gpu_node_flavor
+      # Only deploy GPU nodes if the flavor is defined (via cloud .tfvars file) AND
+      # there's a non-zero node count (CI writes an .auto.tfvars file)
+      nodes    = gpu_node_flavor == null ? [] : [for i in range(var.gpu_node_count) : "gpu-${i}"]
+      flavor   = var.gpu_node_flavor
+      image_id = var.gpu_image_id
     }
   }
 

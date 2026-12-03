@@ -227,12 +227,7 @@ jobs:
           echo "$changed"
           echo "gpu_changes=$([[ -n $changed ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - name: Set tofu variable for GPU node deployment
-        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
-        run: |
-          echo "gpu_node_count = 2" > environments/.stackhpc/tofu/gpu.auto.tfvars
-
-      - name: Wait for GPU image
+      - name: Wait for GPU image and set tofu variables for GPU deployment
         if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
         timeout-minutes: 120
         run: |
@@ -254,6 +249,10 @@ jobs:
             fi
             sleep 30
           done
+          image_id=$(openstack image show --format value -c ID "${GPU_IMAGE_NAME}") || exit
+          echo "GPU image ID: $image_id"
+          echo "gpu_node_count = 2" > environments/.stackhpc/tofu/gpu.auto.tfvars
+          printf 'gpu_image_id = "%s"\n' "$image_id" >> environments/.stackhpc/tofu/gpu.auto.tfvars
         env:
           GPU_IMAGE_NAME: openhpc-extra-${{ matrix.os_version}}-PR${{ github.event.pull_request.number }}
 
