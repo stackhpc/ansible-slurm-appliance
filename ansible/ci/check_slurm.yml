@@ -19,6 +19,6 @@
       delay: 5
       vars:
         expected_sinfo:
+          - "cuda {{ '' if gpu_nodes | length == 0 else gpu_nodeexpr }} up {{ gpu_nodes | length }} {{ gpu_nodestate }}"
           - "extra  up 0 n/a" # always empty partition in CI
-          - "gpu {{ '' if gpu_nodes | length == 0 else gpu_nodeexpr }} up {{ gpu_nodes | length }} {{ gpu_nodestate }}"
           - "standard* {{ openhpc_cluster_name }}-compute-[0-1] up 2 idle"
