@@ -2,3 +2,11 @@
 openhpc_config_extra:
   SlurmctldDebug: debug
   SlurmdDebug: debug
+openhpc_nodegroups:
+  - name: standard
+  - name: extra
+  - name: cuda
+    # can't use autoconfiguration as not using GPU image on control node
+    gres:
+      conf: gpu:A30:1 # NB: this is tied to environments/.stackhpc/tofu/LEAFCLOUD.tfvars:gpu_node_flavor
+      file: /dev/nvidia0
