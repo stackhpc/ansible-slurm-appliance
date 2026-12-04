@@ -216,6 +216,7 @@ jobs:
             '.github/workflows/extra.yml'
             'ansible/roles/cuda/**'
             'ansible/roles/slurm_recompile/**'
+            'ansible/roles/hpctests/defaults/main/gpu.yml'
             'ansible/roles/hpctests/tasks/build-gpuburn.yml'
             'ansible/roles/hpctests/tasks/run-gpuburn.yml'
           )

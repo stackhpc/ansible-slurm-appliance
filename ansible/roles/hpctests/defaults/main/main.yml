@@ -1,4 +1,5 @@
 ---
+# Put gpu-specific variables in defaults/main/gpu.yml to trigger GPU test on changes
 hpctests_user: "{{ ansible_user }}"
 hpctests_group: "{{ hpctests_user }}"
 hpctests_rootdir: "/home/{{ hpctests_user }}/hpctests"
@@ -27,8 +28,3 @@ hpctests_hpl_arch: linux64
 # hpctests_reservation:
 # hpctests_account:
 # hpctests_qos:
-hpctests_has_cuda: false
-hpctests_cuda_compute_level: 8.0
-hpctests_gpuburn_node_chunk_size: 1 # only run on one node at a time to limit power draw, as a precaution
-hpctests_gpuburn_minutes: 1
-hpctests_gpuburn_version: "671f4be92477ce01cd9b536bc534a006dbee058f" # latest commit in master at this time
