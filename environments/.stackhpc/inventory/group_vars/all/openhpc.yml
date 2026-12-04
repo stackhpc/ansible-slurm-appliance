@@ -12,3 +12,12 @@ openhpc_nodegroups:
     gres:
       - conf: gpu:A30:1
         file: /dev/nvidia0
+
+# don't rely on the partition ordering to select default partition:
+openhpc_user_partitions:
+  - name: standard
+    default: 'YES'
+  - name: extra
+    default: 'NO'
+  - name: cuda
+    default: 'NO'
