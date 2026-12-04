@@ -37,10 +37,10 @@ jobs:
       matrix: # build RL8, RL9
         build:
           - image_name: openhpc-RL8
-            source_image_name: Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2
+            source_image_name: base-RL8-261204-1022-068dea53
             inventory_groups: fatimage,sbom
           - image_name: openhpc-RL9
-            source_image_name: Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64
+            source_image_name: base-RL9-261204-1023-068dea53
             inventory_groups: fatimage,sbom
     env:
       ANSIBLE_FORCE_COLOR: 'true'

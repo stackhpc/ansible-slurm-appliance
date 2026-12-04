@@ -63,6 +63,54 @@
 
 - import_playbook: bootstrap.yml
 
+- hosts: baseimage
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Install common required packages
+      ansible.builtin.dnf:
+        name:
+          - "@Xfce"
+          - R
+          - cvmfs
+          # podman
+          - podman
+          - python3
+          # end podman
+          - squid
+          # Slurm - Generic
+          - mariadb-connector-c
+          - hwloc-libs
+          # Slurm - control
+          - ohpc-slurm-server
+          - slurm-slurmctld-ohpc
+          - slurm-example-configs-ohpc
+          # Slurm - batch
+          - ohpc-base-compute
+          - ohpc-slurm-client
+          # Slurm - runtime
+          - slurm-ohpc
+          - munge
+          - slurm-slurmd-ohpc
+          - slurm-example-configs-ohpc
+          - lmod-ohpc
+          # Slurm - database
+          - slurm-slurmdbd-ohpc
+          # Slurm - rest
+          - slurm-ohpc-slurmrestd
+          # Slurm - openhpc_packages
+          - slurm-libpmi-ohpc
+          # Slurm - other packages
+          - mysql
+          # environments/common openhpc_packages
+          - slurm-libpmi-ohpc
+          - ohpc-gnu12-openmpi4-perf-tools
+          - openblas-gnu12-ohpc
+          - nhc-ohpc
+          - apptainer
+          - podman-compose
+        state: installed
+
 - hosts: doca
   become: true
   gather_facts: true
@@ -210,6 +258,15 @@
         name: openondemand
         tasks_from: codeserver_compute.yml
       when: "'openondemand_codeserver' in group_names"
+
+    - name: Cleanup Open OnDemand compute
+      ansible.builtin.file:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/rstudio-server.rpm
+        - /tmp/code-server.rpm
+      when: "'openondemand_codeserver' in group_names or 'openondemand_rstudio' in group_names"
 
     - name: Install Apache PAM module # Extracted from start of roles/openondemand/tasks/pam_auth.yml to ensure only installed during build
       ansible.builtin.dnf:
