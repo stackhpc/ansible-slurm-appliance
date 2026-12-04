@@ -73,7 +73,7 @@
         chrony_config: /etc/chrony.conf
         chrony_service: chronyd
 
-- hosts: cluster
+- hosts: cluster:baseimage
   gather_facts: false
   become: true
   tasks:
