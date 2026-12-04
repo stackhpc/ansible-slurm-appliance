@@ -2,11 +2,13 @@
 openhpc_config_extra:
   SlurmctldDebug: debug
   SlurmdDebug: debug
+
+_n_gpus: "{{ (ohpc_node_gpu_gres | split(':'))[2] }}" # ohpc_node_gpu_gres set by ansible/roles/stackhpc.openhpc/tasks/runtime.yml to e.g. "gpu:A30:1"
 openhpc_nodegroups:
   - name: standard
   - name: extra
   - name: cuda
     # can't use autoconfiguration as not using GPU image on control node
     gres:
-      conf: gpu:A30:1 # NB: this is tied to environments/.stackhpc/tofu/LEAFCLOUD.tfvars:gpu_node_flavor
-      file: /dev/nvidia0
+      - conf: "{{ ohpc_node_gpu_gres}}" # see above
+        file: "/dev/nvidia{{ '0' if _n_gpus | int == 1 else '[0-' ~ (_n_gpus | int -1 ) ~ ']'}}" # e.g. /dev/nvidia0 or /dev/nvidia[0-1]
