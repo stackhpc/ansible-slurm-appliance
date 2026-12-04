@@ -67,11 +67,16 @@ variable "gpu_node_count" {
 
 variable "gpu_image_id" {
   type    = string
-  default = null
+  default = "null" # renders in hosts.yml as "null" -> Ansible None/jinja none
 }
 
 variable "gpu_root_volume_size" {
   type    = number
+  default = null
+}
+
+variable "gpu_root_volume_type" {
+  type    = string
   default = null
 }
 
@@ -127,6 +132,7 @@ module "cluster" {
       flavor                  = var.gpu_node_flavor
       image_id                = var.gpu_image_id
       volume_backed_instances = true
+      root_volume_type        = var.gpu_root_volume_type
       root_volume_size        = var.gpu_root_volume_size
     }
   }
