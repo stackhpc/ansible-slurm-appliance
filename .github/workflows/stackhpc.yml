@@ -322,11 +322,18 @@ jobs:
       #     . environments/.stackhpc/activate
       #     ansible-playbook -vv ansible/ci/check_grafana.yml
 
-      - name: Run HPC tests in current branch (inc. GPU if deployed)
+      - name: Run MPI-based tests again in current branch
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/adhoc/hpctests.yml
+          ansible-playbook -vv ansible/adhoc/hpctests.yml --skip-tags hpctests-gpu
+
+      - name: Run GPU tests in current branch (skipped if no GPUs deployed)
+        # as cuda group is empty in that case
+        run: |
+          . venv/bin/activate
+          . environments/.stackhpc/activate
+          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags hpctests-gpu -e hpctests_partition=cuda
 
       - name: Run EESSI tests
         run: |
