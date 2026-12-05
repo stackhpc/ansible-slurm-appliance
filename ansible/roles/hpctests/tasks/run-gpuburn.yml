@@ -10,13 +10,13 @@
         fail_msg: "Run build-gpuburn.yml to produce {{ hpctests_gpuburn_install_dir }}/gpu_burn"
 
 - name: Get Slurm node info
-  scontrol_node_info:
+  slurm_node_info:
     nodes: "{{ hpctests_computes.stdout_lines }}"
   register: hpctests_nodeinfo
 
 - name: Select GPUs
   ansible.builtin.set_fact:
-    hpctests_gpu_gres: "{% for gpu in (hpctests_nodeinfo.info[0].gpus | default({})) | dict2items %}{% if loop.index0 > 0 %},{% endif %}gpu:{{ gpu.key }}:{{ gpu.value }}{% endfor %}"
+    hpctests_gpu_gres: "{{ hpctests_nodeinfo.info.GRES[0] }}"
   when: hpctests_gpu_gres is not defined
 
 - name: Compute GPU count per node
