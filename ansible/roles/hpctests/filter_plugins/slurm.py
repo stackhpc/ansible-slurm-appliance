@@ -50,7 +50,7 @@ def parse_gres(s):
     entries = []
     for item in _split_top_level(gres):
         if item.endswith(")") and "(" in item:
-            item, _ = item[:-1].split("(", 1)
+            item, _ = item[:-1].split("(", 1) # noqa: PLW2901
 
         parts = item.split(":")
         name = parts[0]
@@ -79,7 +79,7 @@ def to_gres_arg(lst):
     return ",".join(out)
 
 
-class FilterModule(object):
+class FilterModule:
 
     def filters(self):
         return {
