@@ -3,6 +3,8 @@ openhpc_config_extra:
   SlurmctldDebug: debug
   SlurmdDebug: debug
 
+openhpc_gres_autodetect: nvidia # don't have `cuda,slurm_recompile` on control image
+
 openhpc_nodegroups:
   - name: standard
   - name: extra
@@ -11,7 +13,6 @@ openhpc_nodegroups:
     # NB: Needs to match environments/.stackhpc/tofu/LEAFCLOUD.tfvars:gpu_node_flavor
     gres:
       - conf: gpu:A30:1
-        file: /dev/nvidia0
 
 # don't rely on the partition ordering to select default partition:
 openhpc_user_partitions:
