@@ -1,4 +1,3 @@
-
 def _split_top_level(s: str) -> list[str]:
     """Split on commas that are not inside parentheses."""
     parts, depth, start = [], 0, 0
@@ -13,13 +12,14 @@ def _split_top_level(s: str) -> list[str]:
     parts.append(s[start:])
     return [p.strip() for p in parts if p.strip()]
 
+
 def parse_gres(s):
-    """ Parse a slurm gres string: 'name[:type]:count[(S:socket-list)]'
+    """Parse a slurm gres string: 'name[:type]:count[(S:socket-list)]'
 
     NB: The stackhpc.openhpc role does not currently support the no_consume flag.
 
     Returns a list of dicts with name, type, count (all string)
-    
+
     >>> parse_gres("gpu:A30:1")
     [{'name': 'gpu', 'type': 'A30', 'count': '1'}]
 
@@ -40,10 +40,10 @@ def parse_gres(s):
 
     >>> parse_gres("(null)")            # no gres
     []
-    
+
     """
 
-    gres = (s or "").strip() # handle None
+    gres = (s or "").strip()  # handle None
     if not gres or gres == "(null)":
         return []
 
@@ -54,16 +54,15 @@ def parse_gres(s):
 
         parts = item.split(":")
         name = parts[0]
-        gtype = parts[1] if len(parts) == 3 else ''
+        gtype = parts[1] if len(parts) == 3 else ""
         count = parts[-1]
-        entries.append(
-            dict(name=name, type=gtype, count=count)
-        )
+        entries.append(dict(name=name, type=gtype, count=count))
     return entries
 
+
 def to_gres_arg(lst):
-    """ Return a string usable for --gres from parse_gres() output
-    
+    """Return a string usable for --gres from parse_gres() output
+
     >>> to_gres_arg([{'name': 'gpu', 'type': 'A30', 'count': '1'}])
     'gpu:A30:1'
     >>> to_gres_arg([{'name': 'gpu', 'type': '', 'count': '4'}])
@@ -71,7 +70,7 @@ def to_gres_arg(lst):
     >>> to_gres_arg([{'name': 'gpu', 'type': 'tesla', 'count': '1'}, {'name': 'test', 'type': '', 'count': '1'}])
     'gpu:tesla:1,test:1'
     """
-    
+
     out = []
     for g in lst:
         name, gtype, count = g["name"], g["type"], g["count"]
@@ -79,15 +78,17 @@ def to_gres_arg(lst):
         out.append(f"{name}{typefrag}:{count}")
     return ",".join(out)
 
+
 class FilterModule(object):
 
     def filters(self):
         return {
-            'parse_gres': parse_gres,
-            'to_gres_arg':to_gres_arg,
-            }
+            "parse_gres": parse_gres,
+            "to_gres_arg": to_gres_arg,
+        }
 
 
 if __name__ == "__main__":
     import doctest
+
     doctest.testmod()
