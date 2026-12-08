@@ -288,6 +288,17 @@
     - name: Update facts
       ansible.builtin.setup:
 
+- name: Cleanup linux-firmware in baseimage
+  hosts: baseimage
+  gather_facts: false
+  become: true
+  tags: linux-firmware
+  tasks:
+    - name: Ensure linux-firmware is not present in baseimage
+      ansible.builtin.dnf:
+        name: linux-firmware
+        state: absent
+
 - hosts: ofed
   gather_facts: true
   become: true
