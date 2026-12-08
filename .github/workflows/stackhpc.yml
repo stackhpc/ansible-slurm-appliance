@@ -329,7 +329,8 @@ jobs:
           ansible-playbook -vv ansible/adhoc/hpctests.yml --skip-tags hpctests-gpu
 
       - name: Run GPU tests in current branch (skipped if no GPUs deployed)
-        # as cuda group is empty in that case
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        # conditional needed as hpctests/tasks/setup.yml fails on an empty partition
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
