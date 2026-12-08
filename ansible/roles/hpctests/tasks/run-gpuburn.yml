@@ -16,7 +16,8 @@
 
 - name: Select GPUs
   ansible.builtin.set_fact:
-    hpctests_gpu_gres: "{{ hpctests_nodeinfo.info.GRES[0] }}"
+    # first node, may return multiple comma-separated gres, find only GPU ones
+    hpctests_gpu_gres: "{{ hpctests_nodeinfo.info.GRES[0] | split(',') | select('match', 'gpu:') | join(',') }}"
   when: hpctests_gpu_gres is not defined
 
 - name: Compute GPU count per node
@@ -25,7 +26,7 @@
 
 - name: Show selected GPUs
   ansible.builtin.debug:
-    msg: "Will run --gres={{ hpctests_gpu_gres }}"
+    msg: "Will run --gres={{ hpctests_gpu_gres }} with {{ hpctests_gpus_per_node }} gpus per node"
 
 - name: Ensure node chunk size is not zero
   ansible.builtin.assert:
