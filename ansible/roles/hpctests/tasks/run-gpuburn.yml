@@ -10,22 +10,25 @@
         fail_msg: "Run build-gpuburn.yml to produce {{ hpctests_gpuburn_install_dir }}/gpu_burn"
 
 - name: Get Slurm node info
-  scontrol_node_info:
+  slurm_node_info:
     nodes: "{{ hpctests_computes.stdout_lines }}"
   register: hpctests_nodeinfo
 
-- name: Select GPUs
+- name: Get GPU GRES
   ansible.builtin.set_fact:
-    hpctests_gpu_gres: "{% for gpu in (hpctests_nodeinfo.info[0].gpus | default({})) | dict2items %}{% if loop.index0 > 0 %},{% endif %}gpu:{{ gpu.key }}:{{ gpu.value }}{% endfor %}"
+    # first node, may return multiple comma-separated gres, find only GPU ones
+    hpctests_gpu_gres: "{{ hpctests_gpu_gres_dicts | to_gres_arg }}"
   when: hpctests_gpu_gres is not defined
+  vars:
+    hpctests_gpu_gres_dicts: "{{ hpctests_nodeinfo.info.GRES[0] | parse_gres | selectattr('name', 'eq', 'gpu') }}"
 
 - name: Compute GPU count per node
   ansible.builtin.set_fact:
-    hpctests_gpus_per_node: "{{ hpctests_gpu_gres | split(',') | map('regex_replace', '^.*:([0-9]+)$', '\\1') | map('int') | sum }}"
+    hpctests_gpus_per_node: "{{ hpctests_gpu_gres | parse_gres | map(attribute='count') | map('int') | sum }}"
 
 - name: Show selected GPUs
   ansible.builtin.debug:
-    msg: "Will run --gres={{ hpctests_gpu_gres }}"
+    msg: "Will run --gres={{ hpctests_gpu_gres }} with {{ hpctests_gpus_per_node }} gpus per node"
 
 - name: Ensure node chunk size is not zero
   ansible.builtin.assert:

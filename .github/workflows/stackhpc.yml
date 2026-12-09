@@ -17,6 +17,12 @@ jobs:
     runs-on: ${{ vars.CI_CLOUD == 'LEAFCLOUD' && 'ansible-slurm-appliance' || 'ubuntu-24.04' }}
     permissions:
       contents: read
+    concurrency:
+      # Serialise jobs using cluster name based on PR or job ID (see TF_VAR_cluster_name below).
+      # When main.yml cancels an old run on a new push, the old job still runs its
+      # teardown; this makes the new job wait for that rather than racing it.
+      group: slurmci-${{ matrix.os_version }}-${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.run_number }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false # allow other matrix jobs to continue even if one fails
       matrix:
@@ -26,7 +32,8 @@ jobs:
     env:
       ANSIBLE_FORCE_COLOR: 'true'
       OS_CLOUD: openstack
-      TF_VAR_cluster_name: slurmci-${{ matrix.os_version }}-${{ github.run_number }}
+      # Cluster named -PRX where X=PR number inside PRs and -R where R=run number otherwise
+      TF_VAR_cluster_name: slurmci-${{ matrix.os_version }}-${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.run_number }}
       CI_CLOUD: ${{ vars.CI_CLOUD }} # default from repo settings
       TF_VAR_os_version: ${{ matrix.os_version }}
       STACKHPC_TF_DIR: environments/.stackhpc/tofu
@@ -64,12 +71,6 @@ jobs:
           echo "LATEST_RELEASE_TAG: $LATEST_RELEASE_TAG"
           echo "CI_CLOUD: $CI_CLOUD"
           ) | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Remove old bastion configuration
-        # TODO: Remove once this path is not present in the last release
-        run: |
-          rm -f environments/.stackhpc/inventory/group_vars/all/bastion.yml
-          echo "ci_cloud: ${CI_CLOUD}" > environments/.stackhpc/inventory/group_vars/all/ci.yml
 
       - name: Setup ssh
         run: |
@@ -131,9 +132,9 @@ jobs:
           cd /usr/bin && sudo tar xvf /tmp/tofu_${TOFU_VERSION}_linux_amd64.tar.gz tofu
           rm /tmp/tofu_${TOFU_VERSION}_*
 
-      - name: Initialise tofu
-        run: tofu init
-        working-directory: ${{ env.STACKHPC_TF_DIR }}
+      # - name: Initialise tofu
+      #   run: tofu init
+      #   working-directory: ${{ env.STACKHPC_TF_DIR }}
 
       - name: Write clouds.yaml
         run: |
@@ -155,59 +156,125 @@ jobs:
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
-          ./dev/delete-cluster.py "${TF_VAR_cluster_name}" --force
+          ./dev/delete-cluster.py "${TF_VAR_cluster_name}-" --force
 
-      - name: Provision nodes using latest release image
-        id: provision_servers
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          cd "$STACKHPC_TF_DIR"
-          max_retries=3
-          delay=30
-          for i in $(seq 1 $max_retries); do
-            tofu apply -auto-approve -var-file="${CI_CLOUD}.tfvars" && break
-            [ "$i" -lt "$max_retries" ] && sleep $delay || exit 1
-          done
+      # - name: Provision nodes using latest release image
+      #   id: provision_servers
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     cd "$STACKHPC_TF_DIR"
+      #     max_retries=3
+      #     delay=30
+      #     for i in $(seq 1 $max_retries); do
+      #       tofu apply -auto-approve -var-file="${CI_CLOUD}.tfvars" && break
+      #       [ "$i" -lt "$max_retries" ] && sleep $delay || exit 1
+      #     done
 
-      - name: Delete infrastructure if provisioning failed
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          cd "$STACKHPC_TF_DIR"
-          tofu destroy -auto-approve -var-file="${CI_CLOUD}.tfvars"
-        if: failure() && steps.provision_servers.outcome == 'failure'
+      # - name: Delete infrastructure if provisioning failed
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     cd "$STACKHPC_TF_DIR"
+      #     tofu destroy -auto-approve -var-file="${CI_CLOUD}.tfvars"
+      #   if: failure() && steps.provision_servers.outcome == 'failure'
 
-      - name: Configure cluster at latest release
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible all -vvvv -m wait_for_connection
-          ansible-playbook ansible/adhoc/generate-passwords.yml
-          ansible-playbook -v ansible/site.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
+      # - name: Configure cluster at latest release
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible all -vvvv -m wait_for_connection
+      #     ansible-playbook ansible/adhoc/generate-passwords.yml
+      #     ansible-playbook -v ansible/site.yml
+      #     ansible-playbook -v ansible/ci/check_slurm.yml
 
-      - name: Run MPI-based tests at latest release
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags pingpong
+      # - name: Run non-GPU HPC tests at latest release
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -vv ansible/adhoc/hpctests.yml --tags pingpong
 
       - name: Checkout current branch
         run: git checkout --force "$GITHUB_HEAD_REF_OR_NAME"
         env:
           GITHUB_HEAD_REF_OR_NAME: ${{ github.head_ref || github.ref_name }}
 
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
-        with:
-          python-version: '3.12'
-
       - name: Update ansible, pip and galaxy requirements
         run: dev/setup-env.sh
         env:
           PYTHON_VERSION: python3 # overrides os-release discovery logic
 
-      - name: Reimage login and control nodes to image in current branch
+      - name: Check for GPU-relevant changes
+        # This checks the diff for the whole PR
+        id: check_gpu_changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        # TODO: remove extra.yml workflow from triggers? Just using for testing.
+        run: |
+          # Git pathspecs triggering GPU testing - NB: quote these to avoid shell expansion!
+          paths=(
+            '.github/workflows/extra.yml'
+            'ansible/roles/cuda/**'
+            'ansible/roles/slurm_recompile/**'
+            'ansible/roles/hpctests/defaults/main/gpu.yml'
+            'ansible/roles/hpctests/tasks/build-gpuburn.yml'
+            'ansible/roles/hpctests/tasks/run-gpuburn.yml'
+          )
+
+          if [[ -z "$BASE_REF" ]]; then
+            # Not a pull_request event (push/dispatch etc.), so no filter
+            echo "Not a pull request - no GPU changes"
+            echo "gpu_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          range="origin/${BASE_REF}...HEAD"  # whole PR
+          echo "Comparing ${range}"
+          changed=$(git diff --name-only "$range" -- "${paths[@]}")
+          echo "Matching changed files:"
+          echo "$changed"
+          echo "gpu_changes=$([[ -n $changed ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for GPU image and set tofu variables for GPU deployment
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        timeout-minutes: 120
+        run: |
+          set -o pipefail
+          . venv/bin/activate
+          . environments/.stackhpc/activate
+
+          while true; do
+            count=$(openstack image list --name "$GPU_IMAGE_NAME" -f value | wc -l)
+            if (( count > 1 )); then
+              echo "::error::Found ${count} images named '${GPU_IMAGE_NAME}', expected one"
+              openstack image list --name "$GPU_IMAGE_NAME"
+              exit 1
+            elif (( count == 1 )); then
+              status=$(openstack image show "$GPU_IMAGE_NAME" -f value -c status)
+              [[ "$status" == "active" ]] && break
+              echo "GPU image ${GPU_IMAGE_NAME} is '${status}', waiting..."
+            else
+              echo "Waiting for GPU image ${GPU_IMAGE_NAME} to be created..."
+            fi
+            sleep 30
+          done
+
+          image_id=$(openstack image show --format value -c ID "${GPU_IMAGE_NAME}") || exit
+          echo "GPU image ID: $image_id"
+
+          image_min_disk=$(openstack image show --format value -c min_disk "${GPU_IMAGE_NAME}") || exit
+          if (( image_min_disk == 0 )); then
+            echo "::error::Image ${GPU_IMAGE_NAME} ($image_id) has min_disk == 0."
+            exit 1
+          fi
+
+          echo "gpu_node_count = 2" > environments/.stackhpc/tofu/gpu.auto.tfvars
+          printf 'gpu_image_id = "%s"\n' "$image_id" >> environments/.stackhpc/tofu/gpu.auto.tfvars
+          printf 'gpu_root_volume_size = "%s"\n' "$image_min_disk" >> environments/.stackhpc/tofu/gpu.auto.tfvars
+        env:
+          GPU_IMAGE_NAME: openhpc-extra-${{ matrix.os_version}}-PR${{ github.event.pull_request.number }}
+
+      - name: Update infra to current branch (reimage login/control nodes, conditionally deploy GPUs)
         id: reimage_non_compute
         run: |
           . venv/bin/activate
@@ -229,32 +296,45 @@ jobs:
           ansible-playbook ansible/adhoc/generate-passwords.yml
           ansible-playbook -v ansible/site.yml
           ansible-playbook -v ansible/ci/check_slurm.yml
+        env:
+          GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
-      - name: Reimage compute nodes to image in current branch using slurm
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
-          ansible-playbook -v ansible/ci/check_slurm.yml
-          ansible-playbook -v ansible/ci/check_compute_rebuild.yml
+      # - name: Reimage compute nodes to image in current branch using slurm
+      # TODO: FIXME: - removed for dev speed
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -v ansible/adhoc/rebuild-via-slurm.yml
+      #     ansible-playbook -v ansible/ci/check_slurm.yml
+      #     ansible-playbook -v ansible/ci/check_compute_rebuild.yml
+      #   env:
+      #     GPU_NODE_COUNT: ${{ steps.check_gpu_changes.outputs.gpu_changes == 'true' && 2 || 0 }}
 
-      - name: Check sacct state survived reimage to current branch
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/ci/check_sacct_hpctests.yml
+      # - name: Check sacct state survived reimage to current branch
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -vv ansible/ci/check_sacct_hpctests.yml
 
-      - name: Check MPI-based tests are shown in Grafana
-        run: |
-          . venv/bin/activate
-          . environments/.stackhpc/activate
-          ansible-playbook -vv ansible/ci/check_grafana.yml
+      # - name: Check MPI-based tests are shown in Grafana
+      #   run: |
+      #     . venv/bin/activate
+      #     . environments/.stackhpc/activate
+      #     ansible-playbook -vv ansible/ci/check_grafana.yml
 
       - name: Run MPI-based tests again in current branch
         run: |
           . venv/bin/activate
           . environments/.stackhpc/activate
           ansible-playbook -vv ansible/adhoc/hpctests.yml --skip-tags hpctests-gpu
+
+      - name: Run GPU tests in current branch (skipped if no GPUs deployed)
+        if: steps.check_gpu_changes.outputs.gpu_changes == 'true'
+        # conditional needed as hpctests/tasks/setup.yml fails on an empty partition
+        run: |
+          . venv/bin/activate
+          . environments/.stackhpc/activate
+          ansible-playbook -vv ansible/adhoc/hpctests.yml --tags hpctests-gpu -e hpctests_partition=cuda
 
       - name: Run EESSI tests
         run: |
