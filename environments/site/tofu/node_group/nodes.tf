@@ -77,7 +77,7 @@ resource "openstack_compute_volume_attach_v2" "compute" {
 
 resource "openstack_networking_port_v2" "compute" {
 
-  for_each = var.use_trunk ? {} : { for item in setproduct(var.nodes, var.networks) :
+  for_each = { for item in setproduct(var.nodes, var.use_trunk ? slice(var.networks, 1, length(var.networks)) : var.networks) :
     "${item[0]}-${item[1].network}" => {
       node_idx = index(var.nodes, item[0])
       net      = item[1]
@@ -131,10 +131,10 @@ resource "openstack_compute_instance_v2" "compute_fixed_image" {
   }
 
   dynamic "network" {
-    for_each = var.use_trunk ? { for net in [var.networks[0]] : net.network => net } : { for net in var.networks : net.network => net }
+    for_each = { for net in var.networks : net.network => net }
     content {
-      port           = var.use_trunk ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
-      access_network = var.use_trunk ? true : network.key == var.networks[0].network
+      port           = (var.use_trunk && network.key == var.networks[0].network) ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
+      access_network = network.key == var.networks[0].network
     }
   }
 
@@ -199,10 +199,10 @@ resource "openstack_compute_instance_v2" "compute" {
   }
 
   dynamic "network" {
-    for_each = var.use_trunk ? { for net in [var.networks[0]] : net.network => net } : { for net in var.networks : net.network => net }
+    for_each = { for net in var.networks : net.network => net }
     content {
-      port           = var.use_trunk ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
-      access_network = var.use_trunk ? true : network.key == var.networks[0].network
+      port           = (var.use_trunk && network.key == var.networks[0].network) ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
+      access_network = network.key == var.networks[0].network
     }
   }
 
