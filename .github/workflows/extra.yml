@@ -232,23 +232,22 @@ jobs:
         env:
           SECRETS_CLOUD: ${{ secrets[format('{0}_CLOUDS_YAML', env.CI_CLOUD)] }} # zizmor: ignore[overprovisioned-secrets]
 
-      # TODO: FIXME: uncomment once ready!
-      # - name: Delete any existing image from previous builds
-      #   # Only PR builds have a repeatable name (see IMAGE_NAME_VERSION), so this
-      #   # ensures only a single image exists per PR. Done early so it happens
-      #   # before stackhpc.yml needs the image.
-      #   if: ${{ github.event_name == 'pull_request' }}
-      #   run: |
-      #     . venv/bin/activate
-      #     IMAGE_NAME="${MATRIX_BUILD_IMAGE_NAME}${IMAGE_NAME_VERSION}"
-      #     ids=$(openstack image list --name "$IMAGE_NAME" -f value -c ID)
-      #     if [[ -n $ids ]]; then
-      #       mapfile -t id_array <<< "$ids"
-      #       echo "Deleting existing ${IMAGE_NAME} images: ${id_array[*]}"
-      #       openstack image delete "${id_array[@]}"
-      #     fi
-      #   env:
-      #     MATRIX_BUILD_IMAGE_NAME: ${{ matrix.build.image_name }}
+      - name: Delete any existing image from previous builds
+        # Only PR builds have a repeatable name (see IMAGE_NAME_VERSION), so this
+        # ensures only a single image exists per PR. Done early so it happens
+        # before stackhpc.yml needs the image.
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          . venv/bin/activate
+          IMAGE_NAME="${MATRIX_BUILD_IMAGE_NAME}${IMAGE_NAME_VERSION}"
+          ids=$(openstack image list --name "$IMAGE_NAME" -f value -c ID)
+          if [[ -n $ids ]]; then
+            mapfile -t id_array <<< "$ids"
+            echo "Deleting existing ${IMAGE_NAME} images: ${id_array[*]}"
+            openstack image delete "${id_array[@]}"
+          fi
+        env:
+          MATRIX_BUILD_IMAGE_NAME: ${{ matrix.build.image_name }}
 
       - name: Setup environment
         run: |
