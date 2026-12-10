@@ -42,7 +42,10 @@ def run_module():  # pylint: disable=missing-function-docstring
     shortest_interface_by_ip = {}
     result = {
         "changed": False,
-        "ansible_facts": {"shortest_interface_by_ip": shortest_interface_by_ip, "interface_ip_json": []},
+        "ansible_facts": {
+            "shortest_interface_by_ip": shortest_interface_by_ip,
+            "interface_ip_json": [],
+        },
     }
 
     _, stdout, _ = module.run_command(
@@ -52,8 +55,11 @@ def run_module():  # pylint: disable=missing-function-docstring
     info = json.loads(stdout)
     result["ansible_facts"]["interface_ip_json"] = info
     for itf in info:
-        ip_v4_addresses = [a["local"] for a in itf.get("addr_info", []) if a.get("family") == "inet"]
-        shortest_name = sorted([itf["ifname"]] + itf.get("altnames", []), key=(lambda x: (len(x), x)))[0]
+        ip_v4_addresses = [
+            a["local"] for a in itf.get("addr_info", []) if a.get("family") == "inet"
+        ]
+        all_names = [itf["ifname"]] + itf.get("altnames", [])  # noqa: RUF005
+        shortest_name = sorted(all_names, key=(lambda x: (len(x), x)))[0]
         for ip in ip_v4_addresses:
             if ip in shortest_interface_by_ip:
                 module.warn(

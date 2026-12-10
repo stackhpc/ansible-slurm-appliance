@@ -8,7 +8,7 @@
     enable_compute: "{{ os_metadata.meta.compute | default(false) | bool }}"
     enable_kernel_modules: "{{ os_metadata.meta.kernel_modules | default(false) | bool }}"
     enable_resolv_conf: "{{ os_metadata.meta.resolv_conf | default(false) | bool }}"
-    enable_trunk_subport:  "{{ os_metadata.meta.trunk_subport | default(false) | bool }}"
+    enable_trunk_subport: "{{ os_metadata.meta.trunk_subport | default(false) | bool }}"
     enable_etc_hosts: "{{ os_metadata.meta.etc_hosts | default(false) | bool }}"
     enable_cacerts: "{{ os_metadata.meta.cacerts | default(false) | bool }}"
     enable_sssd: "{{ os_metadata.meta.sssd | default(false) | bool }}"

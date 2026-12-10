@@ -28,15 +28,15 @@ module "compute" {
   # optionally set for group:
   networks = concat(var.cluster_networks, lookup(each.value, "extra_networks", []))
   # here null means "use module var default"
-  extra_volumes        = lookup(each.value, "extra_volumes", null)
-  compute_init_enable  = lookup(each.value, "compute_init_enable", null)
-  ignore_image_changes = lookup(each.value, "ignore_image_changes", null)
-  match_ironic_node    = lookup(each.value, "match_ironic_node", null)
-  availability_zone    = lookup(each.value, "availability_zone", null)
-  ip_addresses         = lookup(each.value, "ip_addresses", null)
-  server_group_id      = lookup(each.value, "server_group_id", null)
-  trunk_subport_networks    = lookup(each.value, "trunk_subport_networks", {})
-  use_trunk = lookup(each.value, "use_trunk", false)
+  extra_volumes          = lookup(each.value, "extra_volumes", null)
+  compute_init_enable    = lookup(each.value, "compute_init_enable", null)
+  ignore_image_changes   = lookup(each.value, "ignore_image_changes", null)
+  match_ironic_node      = lookup(each.value, "match_ironic_node", null)
+  availability_zone      = lookup(each.value, "availability_zone", null)
+  ip_addresses           = lookup(each.value, "ip_addresses", null)
+  server_group_id        = lookup(each.value, "server_group_id", null)
+  trunk_subport_networks = lookup(each.value, "trunk_subport_networks", {})
+  use_trunk              = lookup(each.value, "use_trunk", false)
 
   # computed
   # not using openstack_compute_instance_v2.control.access_ip_v4 to avoid

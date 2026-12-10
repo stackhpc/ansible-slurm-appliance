@@ -29,7 +29,7 @@ locals {
   }
   hostnames = {
     for n in var.nodes :
-      n => split(".", local.fqdns[n])[0]
+    n => split(".", local.fqdns[n])[0]
   }
   # Map node names to floating IPs from the list var.fip_addresses by index
   nodegroup_fips = {
@@ -43,34 +43,34 @@ locals {
   trunk_subports = {
     for n in var.nodes :
     n => [
-      for subport in (var.use_trunk ? local.flat_trunk_subports : []) : {
-        fixed_ip_v4 = openstack_networking_port_v2.trunk_subport["${n}-${subport.network}"].all_fixed_ips[0]
-        network_id  = data.openstack_networking_network_v2.trunk_subport_network[subport.network].id
-        vlan_id     = subport.vlan_id
-        cidr        = local.trunk_subport_cidr[subport.network]
-        parent_network_id  = data.openstack_networking_network_v2.trunk_parent_network[subport.parent_network].id
-        parent_ip_v4 = openstack_networking_port_v2.trunk_parent["${n}-${subport.parent_network}"].all_fixed_ips[0]
+      for subport in(var.use_trunk ? local.flat_trunk_subports : []) : {
+        fixed_ip_v4       = openstack_networking_port_v2.trunk_subport["${n}-${subport.network}"].all_fixed_ips[0]
+        network_id        = data.openstack_networking_network_v2.trunk_subport_network[subport.network].id
+        vlan_id           = subport.vlan_id
+        cidr              = local.trunk_subport_cidr[subport.network]
+        parent_network_id = data.openstack_networking_network_v2.trunk_parent_network[subport.parent_network].id
+        parent_ip_v4      = openstack_networking_port_v2.trunk_parent["${n}-${subport.parent_network}"].all_fixed_ips[0]
       }
     ]
   }
 
   non_trunk_networks = [
-      for n in var.networks: n
-      if ! contains(keys(var.trunk_subport_networks), n.network)
+    for n in var.networks : n
+    if !contains(keys(var.trunk_subport_networks), n.network)
   ]
 
   access_network = var.networks[0].network
 
   # maps "<node>-<network>" to the trunk_parent port if it's a parent_network or the compute port otherwise
   node_ports = {
-      for pair in setproduct(var.nodes, var.networks) :
-      "${pair[0]}-${pair[1].network}" => (var.use_trunk && contains(keys(var.trunk_subport_networks), pair[1].network)) ? openstack_networking_port_v2.trunk_parent["${pair[0]}-${pair[1].network}"] : openstack_networking_port_v2.compute["${pair[0]}-${pair[1].network}"]
+    for pair in setproduct(var.nodes, var.networks) :
+    "${pair[0]}-${pair[1].network}" => (var.use_trunk && contains(keys(var.trunk_subport_networks), pair[1].network)) ? openstack_networking_port_v2.trunk_parent["${pair[0]}-${pair[1].network}"] : openstack_networking_port_v2.compute["${pair[0]}-${pair[1].network}"]
   }
 
   # it's the port of the first network
   node_access_ips = {
-      for n in var.nodes :
-      n => local.node_ports["${n}-${local.access_network}"].all_fixed_ips[0]
+    for n in var.nodes :
+    n => local.node_ports["${n}-${local.access_network}"].all_fixed_ips[0]
   }
 
 }

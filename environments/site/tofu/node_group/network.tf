@@ -2,13 +2,13 @@
 locals {
   # Convert trunk_subport_networks map of lists to list, for use in for_each
   flat_trunk_subports = var.use_trunk ? flatten([
-    for parent_network, subports in var.trunk_subport_networks: [
+    for parent_network, subports in var.trunk_subport_networks : [
       for subport in subports : {
-        parent_network = parent_network
-        parent_network_net = one([for n in var.networks: n if n.network == parent_network])
-        network = subport.network
-        subnet = subport.subnet
-        vlan_id = subport.vlan_id
+        parent_network     = parent_network
+        parent_network_net = one([for n in var.networks : n if n.network == parent_network])
+        network            = subport.network
+        subnet             = subport.subnet
+        vlan_id            = subport.vlan_id
       }
     ]
   ]) : []
@@ -16,7 +16,7 @@ locals {
   # Map node names to trunk parent port IP addresses from var.ip_addresses by node index
   trunk_parent_ips = {
     for pair in var.use_trunk ? setproduct(range(length(var.nodes)), keys(var.trunk_subport_networks)) : [] :
-        "${var.nodes[pair[0]]}-${pair[1]}" => try(var.ip_addresses[pair[1]][pair[0]], null)
+    "${var.nodes[pair[0]]}-${pair[1]}" => try(var.ip_addresses[pair[1]][pair[0]], null)
   }
 
   # Map "<node>-<subport network>" keys to trunk subport IP addresses from var.ip_addresses
@@ -27,8 +27,8 @@ locals {
 
   # Map "<subport network>" keys to cidr of the chosen subnet
   trunk_subport_cidr = {
-    for net in (var.use_trunk ? local.flat_trunk_subports : []):
-      net.network => data.openstack_networking_subnet_v2.trunk_subport_subnet[net.subnet].cidr
+    for net in(var.use_trunk ? local.flat_trunk_subports : []) :
+    net.network => data.openstack_networking_subnet_v2.trunk_subport_subnet[net.subnet].cidr
   }
 }
 
@@ -72,7 +72,7 @@ resource "openstack_networking_port_v2" "trunk_parent" {
     for pair in var.use_trunk ? setproduct(var.nodes, keys(var.trunk_subport_networks)) : [] :
     "${pair[0]}-${pair[1]}" => pair
   }
-  name = "${local.hostnames[each.value[0]]}-${each.value[1]}"
+  name       = "${local.hostnames[each.value[0]]}-${each.value[1]}"
   network_id = data.openstack_networking_network_v2.trunk_parent_network[each.value[1]].id
   dynamic "fixed_ip" {
     for_each = local.trunk_parent_ips["${each.value[0]}-${each.value[1]}"] == null ? [] : [local.trunk_parent_ips["${each.value[0]}-${each.value[1]}"]]
@@ -108,7 +108,7 @@ resource "openstack_networking_trunk_v2" "trunk" {
     for pair in var.use_trunk ? setproduct(var.nodes, keys(var.trunk_subport_networks)) : [] :
     "${pair[0]}-${pair[1]}" => pair
   }
-  name = "${local.hostnames[each.value[0]]}-trunk-${each.value[1]}"
+  name           = "${local.hostnames[each.value[0]]}-trunk-${each.value[1]}"
   admin_state_up = "true"
   port_id        = openstack_networking_port_v2.trunk_parent["${each.value[0]}-${each.value[1]}"].id
 
