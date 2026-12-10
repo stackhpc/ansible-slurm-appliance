@@ -27,6 +27,10 @@ locals {
       }
     )
   }
+  hostnames = {
+    for n in var.nodes :
+      n => split(".", local.fqdns[n])[0]
+  }
   # Map node names to floating IPs from the list var.fip_addresses by index
   nodegroup_fips = {
     for idx, n in var.nodes :
@@ -35,21 +39,40 @@ locals {
 
   baremetal_az = var.availability_zone != null ? var.availability_zone : "nova"
 
-  trunks = {
-    for n in var.nodes :
-    n => var.use_trunk ? openstack_networking_trunk_v2.trunk : {}
-  }
-
+  # this local variable is only used as output, for inventory.tpl
   trunk_subports = {
     for n in var.nodes :
     n => [
-      for i in range(var.use_trunk ? length(var.trunk_subport_network_ids) : 0) : {
-        fixed_ip_v4 = openstack_networking_port_v2.trunk_subport["${n}-${i}"].all_fixed_ips[0]
-        network_id  = openstack_networking_port_v2.trunk_subport["${n}-${i}"].network_id
-        vlan_id     = var.trunk_subport_vlan_ids[i]
+      for subport in (var.use_trunk ? local.flat_trunk_subports : []) : {
+        fixed_ip_v4 = openstack_networking_port_v2.trunk_subport["${n}-${subport.network}"].all_fixed_ips[0]
+        network_id  = data.openstack_networking_network_v2.trunk_subport_network[subport.network].id
+        vlan_id     = subport.vlan_id
+        cidr        = local.trunk_subport_cidr[subport.network]
+        parent_network_id  = data.openstack_networking_network_v2.trunk_parent_network[subport.parent_network].id
+        parent_ip_v4 = openstack_networking_port_v2.trunk_parent["${n}-${subport.parent_network}"].all_fixed_ips[0]
       }
     ]
   }
+
+  non_trunk_networks = [
+      for n in var.networks: n
+      if ! contains(keys(var.trunk_subport_networks), n.network)
+  ]
+
+  access_network = var.networks[0].network
+
+  # maps "<node>-<network>" to the trunk_parent port if it's a parent_network or the compute port otherwise
+  node_ports = {
+      for pair in setproduct(var.nodes, var.networks) :
+      "${pair[0]}-${pair[1].network}" => (var.use_trunk && contains(keys(var.trunk_subport_networks), pair[1].network)) ? openstack_networking_port_v2.trunk_parent["${pair[0]}-${pair[1].network}"] : openstack_networking_port_v2.compute["${pair[0]}-${pair[1].network}"]
+  }
+
+  # it's the port of the first network
+  node_access_ips = {
+      for n in var.nodes :
+      n => local.node_ports["${n}-${local.access_network}"].all_fixed_ips[0]
+  }
+
 }
 
 data "openstack_blockstorage_volume_v3" "compute" {
@@ -77,7 +100,7 @@ resource "openstack_compute_volume_attach_v2" "compute" {
 
 resource "openstack_networking_port_v2" "compute" {
 
-  for_each = { for item in setproduct(var.nodes, var.use_trunk ? slice(var.networks, 1, length(var.networks)) : var.networks) :
+  for_each = { for item in setproduct(var.nodes, var.use_trunk ? local.non_trunk_networks : var.networks) :
     "${item[0]}-${item[1].network}" => {
       node_idx = index(var.nodes, item[0])
       net      = item[1]
@@ -112,7 +135,7 @@ resource "openstack_compute_instance_v2" "compute_fixed_image" {
 
   for_each = var.ignore_image_changes ? toset(var.nodes) : []
 
-  name        = split(".", local.fqdns[each.key])[0]
+  name        = local.hostnames[each.key]
   image_id    = var.image_id
   flavor_name = var.flavor
   key_pair    = var.key_pair
@@ -133,8 +156,8 @@ resource "openstack_compute_instance_v2" "compute_fixed_image" {
   dynamic "network" {
     for_each = { for net in var.networks : net.network => net }
     content {
-      port           = (var.use_trunk && network.key == var.networks[0].network) ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
-      access_network = network.key == var.networks[0].network
+      port           = local.node_ports["${each.key}-${network.key}"].id
+      access_network = network.key == local.access_network
     }
   }
 
@@ -149,7 +172,7 @@ resource "openstack_compute_instance_v2" "compute_fixed_image" {
     {
       environment_root = var.environment_root
       control_address  = var.control_address
-      access_ip        = var.use_trunk ? openstack_networking_port_v2.trunk_parent["${each.key}"].all_fixed_ips[0] : openstack_networking_port_v2.compute["${each.key}-${var.networks[0].network}"].all_fixed_ips[0]
+      access_ip        = local.node_access_ips[each.key]
       gateway_ip       = var.gateway_ip
     },
     { for e in var.compute_init_enable : e => true }
@@ -180,7 +203,7 @@ resource "openstack_compute_instance_v2" "compute" {
 
   for_each = var.ignore_image_changes ? [] : toset(var.nodes)
 
-  name        = split(".", local.fqdns[each.key])[0]
+  name        = local.hostnames[each.key]
   image_id    = var.image_id
   flavor_name = var.flavor
   key_pair    = var.key_pair
@@ -201,8 +224,8 @@ resource "openstack_compute_instance_v2" "compute" {
   dynamic "network" {
     for_each = { for net in var.networks : net.network => net }
     content {
-      port           = (var.use_trunk && network.key == var.networks[0].network) ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${network.key}"].id
-      access_network = network.key == var.networks[0].network
+      port           = local.node_ports["${each.key}-${network.key}"].id
+      access_network = network.key == local.access_network
     }
   }
 
@@ -217,7 +240,7 @@ resource "openstack_compute_instance_v2" "compute" {
     {
       environment_root = var.environment_root
       control_address  = var.control_address
-      access_ip        = var.use_trunk ? openstack_networking_port_v2.trunk_parent["${each.key}"].all_fixed_ips[0] : openstack_networking_port_v2.compute["${each.key}-${var.networks[0].network}"].all_fixed_ips[0]
+      access_ip        = local.node_access_ips[each.key]
       gateway_ip       = var.gateway_ip
     },
     { for e in var.compute_init_enable : e => true }
@@ -242,7 +265,7 @@ resource "openstack_networking_floatingip_associate_v2" "fip" {
   for_each = { for idx in range(length(var.fip_addresses)) : var.nodes[idx] => var.fip_addresses[idx] } # zip, fip_addresses can be shorter
 
   floating_ip = each.value
-  port_id     = var.use_trunk ? openstack_networking_port_v2.trunk_parent["${each.key}"].id : openstack_networking_port_v2.compute["${each.key}-${length(var.networks) == 1 ? var.networks[0].network : var.fip_network}"].id
+  port_id     = local.node_ports["${each.key}-${var.fip_network}"].id
 
 }
 
@@ -260,10 +283,6 @@ output "fqdns" {
 
 output "nodegroup_fips" {
   value = local.nodegroup_fips
-}
-
-output "trunks" {
-  value = local.trunks
 }
 
 output "trunk_subports" {
