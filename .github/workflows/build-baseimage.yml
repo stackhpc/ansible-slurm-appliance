@@ -38,10 +38,10 @@ jobs:
         build:
           - image_name: base-RL8
             source_image_name: Rocky-8-GenericCloud-Base-8.10-20240528.0.x86_64.qcow2
-            inventory_groups: dnf_repos
+            inventory_groups: baseimage
           - image_name: base-RL9
             source_image_name: Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64
-            inventory_groups: dnf_repos
+            inventory_groups: baseimage
     env:
       ANSIBLE_FORCE_COLOR: 'true'
       OS_CLOUD: openstack

@@ -230,6 +230,9 @@ doca
 [fatimage]
 # Add build VM into this group to enable all features with this as child
 
+[baseimage]
+# Add build VM into this group to enable all features with this as child
+
 [mounts]
 # Hosts with custom mounts
 
