@@ -62,7 +62,8 @@ jobs:
           echo "CI_CLOUD: ${CI_CLOUD}" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PACKER_ON_ERROR | tee -a ${PACKER_ON_ERROR}"
 
-      - name: Setup ssh
+      - name: Setup bastion ssh
+        if: env.CI_CLOUD != 'LEAFCLOUD' # has self-hosted runners
         run: |
           set -x
           mkdir -p ~/.ssh
