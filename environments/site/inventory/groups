@@ -36,6 +36,7 @@ cluster
 [selinux:children]
 # All hosts requiring control of SELinux status.
 fatimage
+baseimage
 
 [opensearch:children]
 control
@@ -54,6 +55,7 @@ slurm_stats
 
 [update:children]
 fatimage
+baseimage
 
 [fail2ban:children]
 # Hosts to install fail2ban on to protect SSH
@@ -238,6 +240,7 @@ slurmrestd
 cluster
 
 [systemtap:children]
+baseimage
 login
 compute
 
