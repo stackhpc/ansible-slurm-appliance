@@ -1,0 +1,7 @@
+---
+
+compute_init_target_collections_names:
+  # for vgpu
+  - stackhpc.linux
+
+compute_init_target_collections: "{{ (lookup('file', appliances_repository_root ~ '/requirements.yml') | from_yaml).collections | selectattr('name', 'in', compute_target_collections_names) }}"
