@@ -26,6 +26,7 @@ distro==1.9.0
 dogpile.cache==1.5.0
 filelock==3.29.0
 fonttools==4.60.1
+gnureadline==8.3.3
 idna==3.11
 iso8601==2.1.0
 Jinja2==3.1.6
@@ -36,6 +37,7 @@ jsonschema==4.25.1
 jsonschema-specifications==2025.9.1
 keystoneauth1==5.12.0
 kiwisolver==1.4.9
+libpass==1.9.6
 markdown-it-py==4.0.0
 MarkupSafe==3.0.3
 matplotlib==3.10.7
@@ -54,7 +56,7 @@ oslo.log==7.2.1
 oslo.serialization==5.8.0
 oslo.utils==9.2.0
 packaging==23.2
-passlib==1.7.4
+passlib==1.9.6
 pathspec==1.1.1
 pbr==7.0.3
 pillow==12.1.1
