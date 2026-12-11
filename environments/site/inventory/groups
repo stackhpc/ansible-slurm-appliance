@@ -35,7 +35,7 @@ cluster
 
 [selinux:children]
 # All hosts requiring control of SELinux status.
-fatimage
+baseimage
 
 [opensearch:children]
 control
