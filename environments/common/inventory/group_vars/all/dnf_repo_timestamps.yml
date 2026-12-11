@@ -47,7 +47,7 @@ dnf_repos_default:
   appstream:
     '8.10':
       pulp_path: rocky/8.10/AppStream/x86_64/os
-      pulp_timestamp: 20261208T201454
+      pulp_timestamp: 20261210T201416
       repo_file: Rocky-AppStream
     '9.4':
       pulp_path: rocky/9.4/AppStream/x86_64/os
@@ -71,12 +71,12 @@ dnf_repos_default:
       repo_file: rocky
     '9.9':
       pulp_path: rocky/9.9/AppStream/x86_64/os
-      pulp_timestamp: 20261208T202807
+      pulp_timestamp: 20261210T202534
       repo_file: rocky
   appstream-source:
     '8.10':
       pulp_path: rocky/8.10/AppStream/source/tree
-      pulp_timestamp: 20261208T201526
+      pulp_timestamp: 20261210T201316
       repo_file: Rocky-Sources
     '9.6':
       pulp_path: rocky/9.6/AppStream/source/tree
@@ -92,12 +92,12 @@ dnf_repos_default:
       repo_file: rocky
     '9.9':
       pulp_path: rocky/9.9/AppStream/source/tree
-      pulp_timestamp: 20261208T203052
+      pulp_timestamp: 20261210T202952
       repo_file: rocky
   baseos:
     '8.10':
       pulp_path: rocky/8.10/BaseOS/x86_64/os
-      pulp_timestamp: 20261208T201454
+      pulp_timestamp: 20261210T201416
       repo_file: Rocky-BaseOS
     '9.4':
       pulp_path: rocky/9.4/BaseOS/x86_64/os
@@ -121,7 +121,7 @@ dnf_repos_default:
       repo_file: rocky
     '9.9':
       pulp_path: rocky/9.9/BaseOS/x86_64/os
-      pulp_timestamp: 20261208T203347
+      pulp_timestamp: 20261210T203154
       repo_file: rocky
   baseos-debuginfo:
     '8.10':
@@ -130,12 +130,12 @@ dnf_repos_default:
       repo_file: Rocky-Debuginfo
     '9.9':
       pulp_path: rocky/9.9/security/x86_64/debug/tree
-      pulp_timestamp: 20261208T202807
+      pulp_timestamp: 20261210T202534
       repo_file: rocky
   baseos-source:
     '8.10':
       pulp_path: rocky/8.10/BaseOS/source/tree
-      pulp_timestamp: 20261208T201526
+      pulp_timestamp: 20261210T201316
       repo_file: Rocky-Sources
     '9.6':
       pulp_path: rocky/9.6/BaseOS/source/tree
@@ -151,7 +151,7 @@ dnf_repos_default:
       repo_file: rocky
     '9.9':
       pulp_path: rocky/9.9/BaseOS/source/tree
-      pulp_timestamp: 20261208T203052
+      pulp_timestamp: 20261210T202952
       repo_file: rocky
   cernvmfs_cfg:
     '8':
@@ -183,7 +183,7 @@ dnf_repos_default:
   crb:
     '8.10':
       pulp_path: rocky/8.10/PowerTools/x86_64/os
-      pulp_timestamp: 20261208T201454
+      pulp_timestamp: 20261209T201601
       repo_file: Rocky-PowerTools
       repo_name: powertools
     '9.4':
@@ -208,7 +208,7 @@ dnf_repos_default:
       repo_file: rocky
     '9.9':
       pulp_path: rocky/9.9/CRB/x86_64/os
-      pulp_timestamp: 20261208T202807
+      pulp_timestamp: 20261210T202534
       repo_file: rocky
   crb-source:
     '8.10':
@@ -235,11 +235,11 @@ dnf_repos_default:
   epel:
     '8':
       pulp_path: epel/8/Everything/x86_64
-      pulp_timestamp: 20261208T201952
+      pulp_timestamp: 20261210T201855
       repo_file: epel
     '9':
       pulp_path: epel/9/Everything/x86_64
-      pulp_timestamp: 20261208T201952
+      pulp_timestamp: 20261210T201855
       repo_file: epel
   epel-cisco-openh264:
     '9':
@@ -249,11 +249,11 @@ dnf_repos_default:
   epel-source:
     '8':
       pulp_path: epel/8/Everything/source/tree
-      pulp_timestamp: 20261208T201952
+      pulp_timestamp: 20261210T201855
       repo_file: epel
     '9':
       pulp_path: epel/9/Everything/source/tree
-      pulp_timestamp: 20261208T201952
+      pulp_timestamp: 20261210T201855
       repo_file: epel
   extras:
     '8.10':
@@ -308,11 +308,11 @@ dnf_repos_default:
   grafana:
     '8':
       pulp_path: grafana/oss/rpm
-      pulp_timestamp: 20261208T200631
+      pulp_timestamp: 20261209T201014
       repo_file: grafana
     '9':
       pulp_path: grafana/oss/rpm
-      pulp_timestamp: 20261208T200631
+      pulp_timestamp: 20261209T201014
       repo_file: grafana
   ondemand-web:
     '8':
@@ -330,5 +330,5 @@ dnf_repos_default:
       repo_file: Rocky-Security
     '9.9':
       pulp_path: rocky/9.9/security/x86_64/os
-      pulp_timestamp: 20261208T202807
+      pulp_timestamp: 20261210T202534
       repo_file: rocky-security
