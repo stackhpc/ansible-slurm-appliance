@@ -35,6 +35,7 @@ cluster
 
 [selinux:children]
 # All hosts requiring control of SELinux status.
+fatimage
 baseimage
 
 [opensearch:children]
@@ -53,6 +54,7 @@ slurm_stats
 # Enable rebuild of nodes on an OpenStack cloud; add 'control' group.
 
 [update:children]
+fatimage
 baseimage
 
 [fail2ban:children]
