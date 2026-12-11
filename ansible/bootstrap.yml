@@ -27,6 +27,14 @@
           to update these variable names. ** NB: The actual secrets will not be changed.**
       when: "'secrets_openhpc_' in (hostvars[inventory_hostname] | join)"
 
+- hosts: cluster
+  gather_facts: true
+  become: true
+  tags: trunk_subport
+  tasks:
+    - ansible.builtin.import_role:
+        name: trunk_subport
+
 - hosts: journald
   gather_facts: false
   tags:
