@@ -242,6 +242,5 @@ baseimage
 login
 compute
 
-[sbom:children]
+[sbom]
 # Add builder to this group to run syft on the site-built image
-fatimage
