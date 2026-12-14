@@ -148,7 +148,9 @@ appliances_packages_uninstall_distro:
   '9':
     # Not serving http2, fixes CVE-2026-119618:
     - mod_http2 # pulled in as weak dep for httpd
-  '8': []
+  '8':
+    # 2.5GB extra package that is pulled via kernel-core RL8 update but is not needed
+    - linux-firmware
 appliances_packages_uninstall_extra: []
 appliances_packages_uninstall: >
   {{
