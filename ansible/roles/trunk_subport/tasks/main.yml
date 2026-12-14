@@ -1,0 +1,33 @@
+- name: Get interface information
+  interface_ip_facts:
+
+- name: Assert the parent interface exists
+  tags: trunk_subport
+  when: trunk_subports | length > 0
+  ansible.builtin.assert:
+    fail_msg: >
+      Unable to find a parent interface with ip {{ item.parent_ip_v4 }} in
+      {% for k, v in shortest_interface_by_ip.items() %}
+      {{ k }} => {{ v }}
+      {% endfor %}
+    that:
+      - item.parent_ip_v4 in shortest_interface_by_ip
+  loop: "{{ trunk_subports }}"
+  loop_control:
+    label: "VLAN {{ item.vlan_id }} - {{ item.fixed_ip_v4 }}"
+
+- name: Ensure VLAN interfaces are present
+  tags: trunk_subport
+  when: trunk_subports | length > 0
+  community.general.nmcli:
+    conn_name: "{{ trunk_subport_parent_interface }}.{{ item.vlan_id }}"
+    type: vlan
+    vlanid: "{{ item.vlan_id }}"
+    vlandev: "{{ trunk_subport_parent_interface }}"
+    ip4: "{{ item.fixed_ip_v4 }}/{{ (item.cidr | split('/'))[1] }}"
+    state: present
+  loop: "{{ trunk_subports }}"
+  loop_control:
+    label: "VLAN {{ item.vlan_id }} - {{ item.fixed_ip_v4 }}"
+  vars:
+    trunk_subport_parent_interface: "{{ shortest_interface_by_ip[item.parent_ip_v4] }}"

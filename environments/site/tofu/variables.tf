@@ -89,6 +89,9 @@ variable "login" {
       gateway_ip: Address to add default route via
       nodename_template: Overrides variable cluster_nodename_template
       server_group_id: String ID of server group to use for scheduler hint
+      trunk_subport_networks: Map of parent network to subport (network, subnet, vlan_id) list.
+                              The parent network controls the access (native) VLAN ID implicitly.
+      use_trunk: Whether to use a trunk port for the node's networking. trunk_subport_networks must also be set
   EOF
 
   type = any
@@ -158,6 +161,9 @@ variable "compute" {
       gateway_ip: Address to add default route via
       nodename_template: Overrides variable cluster_nodename_template
       server_group_id: String ID of server group to use for scheduler hint
+      trunk_subport_networks: Map of parent network to subport (network, subnet, vlan_id) list.
+                              The parent network controls the access (native) VLAN ID implicitly.
+      use_trunk: Whether to use a trunk port for the node's networking. trunk_subport_networks must also be set
 
     Nodes are added to the following inventory groups:
     - $group_name

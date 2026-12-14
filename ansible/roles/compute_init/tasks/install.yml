@@ -42,6 +42,8 @@
       dest: roles/
     - src: ../../sshd
       dest: roles/
+    - src: ../../trunk_subport
+      dest: roles/
     - src: ../../tuned/tasks/configure.yml
       dest: tasks/tuned.yml
     - src: ../../stackhpc.nfs

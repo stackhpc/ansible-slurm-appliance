@@ -126,16 +126,20 @@ variable "ip_addresses" {
   type        = map(list(string))
   description = <<-EOT
         Mapping of list of fixed IP addresses for nodes, keyed by network name,
-        in same order as nodes parameter. For any networks not specified here
-        the cloud will select addresses.
+        or by trunk parent/subport network ID, in same order as nodes parameter.
+        For any networks not specified here the cloud will select addresses.
 
         NB: Changing IP addresses after deployment may hit terraform provider bugs.
     EOT
   default     = {}
   nullable    = false
   validation {
-    condition     = length(setsubtract(keys(var.ip_addresses), var.networks[*].network)) == 0
-    error_message = "Keys in ip_addresses for nodegroup \"${var.group_name}\" must match network names"
+    condition = length(setsubtract(keys(var.ip_addresses), concat(
+      var.networks[*].network,
+      var.trunk_subport_networks != null ? keys(var.trunk_subport_networks) : [],
+      var.trunk_subport_networks != null ? flatten([for subports in values(var.trunk_subport_networks) : subports[*].network]) : [],
+    ))) == 0
+    error_message = "Keys in ip_addresses for nodegroup \"${var.group_name}\" must match network names or the trunk parent/subport network name"
   }
   validation {
     condition     = alltrue([for v in values(var.ip_addresses) : length(v) >= length(var.nodes)])
@@ -213,4 +217,29 @@ variable "additional_cloud_config_vars" {
 variable "server_group_id" {
   type    = string
   default = null
+}
+
+variable "trunk_subport_networks" {
+  type        = map(list(object({ network = string, subnet = string, vlan_id = string })))
+  description = "network, subnet, vlan_id of the networks used as the subports of the trunk."
+  default     = {}
+  validation {
+    condition     = alltrue([for parent_network in keys(var.trunk_subport_networks) : contains(var.networks[*].network, parent_network)])
+    error_message = "Keys in trunk_subport_networks must be in cluster_networks or extra_networks. ${jsonencode(keys(var.trunk_subport_networks))} not in ${jsonencode(var.networks[*].network)}"
+  }
+  validation {
+    condition     = length(distinct(flatten([for subports in values(var.trunk_subport_networks) : subports[*].network]))) == length(flatten([for subports in values(var.trunk_subport_networks) : subports[*].network]))
+    error_message = "Not 2 subports may have the same network (duplicates in ${jsonencode(flatten([for subports in values(var.trunk_subport_networks) : subports[*].network]))})"
+  }
+  validation {
+    condition     = !var.use_trunk || length(var.trunk_subport_networks) > 0
+    error_message = "trunk_subport_networks may not be empty when use_trunk = true"
+  }
+}
+
+variable "use_trunk" {
+  type        = bool
+  description = "Whether to use a trunk port for the node's networking. trunk_subport_networks must also be set."
+  default     = false
+  nullable    = false
 }
