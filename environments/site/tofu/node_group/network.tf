@@ -72,7 +72,7 @@ resource "openstack_networking_port_v2" "trunk_parent" {
     for pair in var.use_trunk ? setproduct(var.nodes, keys(var.trunk_subport_networks)) : [] :
     "${pair[0]}-${pair[1]}" => pair
   }
-  name       = "${local.hostnames[each.value[0]]}-${each.value[1]}"
+  name       = "${var.cluster_name}-${each.value[0]}-${each.value[1]}"
   network_id = data.openstack_networking_network_v2.trunk_parent_network[each.value[1]].id
   dynamic "fixed_ip" {
     for_each = local.trunk_parent_ips["${each.value[0]}-${each.value[1]}"] == null ? [] : [local.trunk_parent_ips["${each.value[0]}-${each.value[1]}"]]
@@ -90,7 +90,7 @@ resource "openstack_networking_port_v2" "trunk_subport" {
     for pair in var.use_trunk ? setproduct(var.nodes, local.flat_trunk_subports) : [] :
     "${pair[0]}-${pair[1].network}" => pair
   }
-  name       = "${local.hostnames[each.value[0]]}-trunk-subport-${each.value[1].network}"
+  name       = "${var.cluster_name}-${each.value[0]}-trunk-subport-${each.value[1].network}"
   network_id = data.openstack_networking_network_v2.trunk_subport_network[each.value[1].network].id
   dynamic "fixed_ip" {
     for_each = local.trunk_subport_ips[each.key] != null ? [local.trunk_subport_ips[each.key]] : []
@@ -108,7 +108,7 @@ resource "openstack_networking_trunk_v2" "trunk" {
     for pair in var.use_trunk ? setproduct(var.nodes, keys(var.trunk_subport_networks)) : [] :
     "${pair[0]}-${pair[1]}" => pair
   }
-  name           = "${local.hostnames[each.value[0]]}-trunk-${each.value[1]}"
+  name           = "${var.cluster_name}-${each.value[0]}-trunk-${each.value[1]}"
   admin_state_up = "true"
   port_id        = openstack_networking_port_v2.trunk_parent["${each.value[0]}-${each.value[1]}"].id
 
