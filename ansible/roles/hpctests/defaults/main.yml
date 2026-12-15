@@ -19,6 +19,8 @@ hpctests_hpl_modules:
 hpctests_outdir: "{{ lookup('env', 'APPLIANCES_ENVIRONMENT_ROOT') }}/hpctests"
 hpctests_ucx_net_devices: all
 hpctests_hpl_version: "2.3"
+hpctests_hpl_checksum:
+  "2.3": 32c5c17d22330e6f2337b681aded51637fb6008d3f0eb7c277b163fadd612830
 hpctests_hpl_NB: 192
 hpctests_hpl_mem_frac: 0.3
 hpctests_hpl_arch: linux64

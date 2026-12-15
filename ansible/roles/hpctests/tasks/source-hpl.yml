@@ -11,7 +11,9 @@
 - name: Download HPL tarball
   # checkov:skip=CKV2_ANSIBLE_2: "Ensure that HTTPS url is used with get_url"
   ansible.builtin.get_url:
-    url: "http://www.netlib.org/benchmark/hpl/hpl-{{ hpctests_hpl_version }}.tar.gz"
+    # original URL: http://www.netlib.org/benchmark/hpl/hpl-{{ hpctests_hpl_version }}.tar.gz
+    url: "https://ark.stackhpc.com/pulp/content/ansible-slurm-appliance-deps/latest/hpl/hpl-{{ hpctests_hpl_version }}.tar.gz"
+    checksum: "sha256:{{ hpctests_hpl_checksum[hpctests_hpl_version] }}"
     dest: "/opt/hpl/hpl-{{ hpctests_hpl_version }}.tar.gz"
     owner: root
     group: root
