@@ -65,6 +65,7 @@ variable "login" {
       vnic_types: Overrides variable vnic_types
       volume_backed_instances: Overrides variable volume_backed_instances
       root_volume_size: Overrides variable root_volume_size
+      root_volume_type: Overrides variable root_volume_type
       extra_volumes: Mapping defining additional volumes. Keys are a unique volume
                      name. Values are a mapping with:
                       - size: Optional. Size of volume to create in GB.
@@ -139,6 +140,7 @@ variable "compute" {
       ignore_image_changes: Ignore changes to the image_id parameter (see docs/experimental/compute-init.md)
       volume_backed_instances: Overrides variable volume_backed_instances
       root_volume_size: Overrides variable root_volume_size
+      root_volume_type: Overrides variable root_volume_type
       extra_volumes: Mapping defining additional volumes. Keys are a unique volume
                      name. Values are a mapping with:
                       - size: Optional. Size of volume to create in GB.

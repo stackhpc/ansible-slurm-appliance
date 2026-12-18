@@ -1,0 +1,107 @@
+---
+
+# Delete the extra images built by extra.yml, and any test cluster left by
+# stackhpc.yml (e.g. a failed run kept for debugging), for a PR when the PR is
+# closed (merged or not).
+
+name: Cleanup PR resources
+'on':
+  pull_request:
+    types:
+      - closed
+
+permissions: {}
+
+jobs:
+  pr_cleanup:
+    name: pr-cleanup
+    permissions:
+      contents: read
+    # NB: same runner selection as extra.yml
+    runs-on: ${{ vars.CI_CLOUD == 'LEAFCLOUD' && 'ansible-slurm-appliance' || 'ubuntu-24.04' }}
+    env:
+      OS_CLOUD: openstack
+      CI_CLOUD: ${{ vars.CI_CLOUD }} # default from repo settings
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          # the PR merge ref may no longer exist, and we only need requirements.txt
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      - name: Override CI_CLOUD if PR label is present
+        run: |
+          # Iterate over the labels
+          echo "$LABELS"
+          for label in $LABELS; do
+             if [[ $label == CI_CLOUD=* ]]; then
+              # Extract the value after 'CI_CLOUD='
+              CI_CLOUD_OVERRIDE="${label#CI_CLOUD=}"
+              echo "CI_CLOUD=${CI_CLOUD_OVERRIDE}" >> "$GITHUB_ENV"
+            fi
+          done
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+
+      - name: Record settings
+        run: |
+          (
+          echo "CI_CLOUD: ${CI_CLOUD}"
+          echo "PR: ${PR_NUMBER}"
+          ) | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
+      - name: Setup environment
+        run: |
+          python3 -m venv venv
+          . venv/bin/activate
+          pip install -U pip
+          pip install -r <(grep -E 'python-openstackclient|openstacksdk' requirements.txt)
+        shell: bash
+
+      - name: Write clouds.yaml
+        run: |
+          mkdir -p ~/.config/openstack/
+          echo "$SECRETS_CLOUD" > ~/.config/openstack/clouds.yaml
+        shell: bash
+        env:
+          SECRETS_CLOUD: ${{ secrets[format('{0}_CLOUDS_YAML', env.CI_CLOUD)] }} # zizmor: ignore[overprovisioned-secrets]
+
+      - name: Delete extra images for this PR
+        # NB: image names must match image_name in the matrix in extra.yml
+        # and IMAGE_NAME_VERSION in extra.yml
+        run: |
+          . venv/bin/activate
+          failed=0
+          for os_version in RL8 RL9; do
+            IMAGE_NAME="openhpc-extra-${os_version}-PR${PR_NUMBER}"
+            ids=$(openstack image list --name "$IMAGE_NAME" -f value -c ID) || { failed=1; continue; }
+            if [[ -n $ids ]]; then
+              mapfile -t id_array <<< "$ids"
+              echo "Deleting ${IMAGE_NAME} images: ${id_array[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
+              openstack image delete "${id_array[@]}" || failed=1
+            else
+              echo "No ${IMAGE_NAME} images found" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          exit "$failed"
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
+      - name: Delete test clusters for this PR
+        # NB: cluster names must match TF_VAR_cluster_name in stackhpc.yml. The
+        # trailing '-' stops e.g. PR1 matching PR12.
+        # Runs even if the image deletion failed.
+        if: ${{ !cancelled() }}
+        run: |
+          . venv/bin/activate
+          failed=0
+          for os_version in RL8 RL9; do
+            ./dev/delete-cluster.py "slurmci-${os_version}-PR${PR_NUMBER}-" --force || failed=1
+          done
+          exit "$failed"
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}

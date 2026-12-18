@@ -25,7 +25,7 @@
 
 - name: Show selected GPUs
   ansible.builtin.debug:
-    msg: "Will run --gres={{ hpctests_gpu_gres }}"
+    msg: "Will run --gres={{ hpctests_gpu_gres }} with {{ hpctests_gpus_per_node }} gpus per node"
 
 - name: Ensure node chunk size is not zero
   ansible.builtin.assert:
