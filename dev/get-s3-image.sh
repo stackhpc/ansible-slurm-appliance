@@ -34,13 +34,13 @@ It sets image properties for best performance.
 
 Options:
 
-  -h  show this help message
-  -i  Force a specific image id, instead of reusing the one of the source image.
-      You can use 'uuidgen --random' to pick a new image id.
-  -k  keep downloaded and intermediate files
-  -r  convert the image to raw before creating it
+ -h  show this help message
+ -k  keep downloaded and intermediate files
+ -r  convert the image to raw before creating it
+ -i  let OpenStack choose a new image_id (in case there is a conflict)
 
-  MORE_CREATE_OPTIONS are options passed to openstack image create, eg. '--shared'
+ MORE_CREATE_OPTIONS are options passed to openstack image create, eg.
+                     '--shared'
 "
 exit
 fi
