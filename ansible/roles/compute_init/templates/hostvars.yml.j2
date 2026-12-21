@@ -1,1 +1,3 @@
-{{ hostvars[inventory_hostname] | to_nice_json }}
+{{ hostvars[inventory_hostname] | dict2items
+	| rejectattr('key', 'search', '^ansible_.+')
+	| items2dict | to_nice_json }}
