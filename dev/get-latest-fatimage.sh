@@ -6,6 +6,16 @@ set -o pipefail
 tmpdir=$(mktemp -d --tmpdir get-latest-fatimage.XXXXXXXXXX)
 
 current_branch=$(git rev-parse --abbrev-ref HEAD)
+
+gh_available=$( (which gh &> /dev/null && echo "true") || echo "false")
+if $gh_available; then
+	pr=$(gh pr list -H "$current_branch" --json number -L 1 | jq -r '.[0].number')
+	echo "Found PR #$pr for this branch $current_branch"
+else
+	echo "Please install the github CLI (gh) to automatically add a comment linking to the build in the PR."
+	echo "It is optional."
+fi
+
 echo "Fetching latest fatimage builds for branch $current_branch..."
 gh run list -b "$current_branch" -w .github/workflows/fatimage.yml --json name,conclusion,databaseId,url > "$tmpdir/last-builds.json"
 
@@ -55,6 +65,11 @@ if ! git diff --exit-code environments/.stackhpc/tofu/cluster_image.auto.tfvars.
 
 run: $last_run_url"
 	git show
+
+	if [ -n "$pr" ] ; then
+		echo "Adding comment to #$pr..."
+		gh pr comment "$pr" --body "Rebuilt images in $last_run_url"
+	fi
 else
 echo "No change to cluster_image.auto.tfvars.json..."
 fi
