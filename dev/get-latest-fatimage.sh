@@ -7,9 +7,9 @@ tmpdir=$(mktemp -d --tmpdir get-latest-fatimage.XXXXXXXXXX)
 
 current_branch=$(git rev-parse --abbrev-ref HEAD)
 echo "Fetching latest fatimage builds for branch $current_branch..."
-gh run list -b "$current_branch" -w .github/workflows/fatimage.yml --json name,status,databaseId,url > "$tmpdir/last-builds.json"
+gh run list -b "$current_branch" -w .github/workflows/fatimage.yml --json name,conclusion,databaseId,url > "$tmpdir/last-builds.json"
 
-last_run="$(jq -r '.[0]|select(.status == "completed")|.databaseId'  "$tmpdir/last-builds.json")"
+last_run="$(jq -r '.[0]|select(.conclusion == "success")|.databaseId'  "$tmpdir/last-builds.json")"
 
 if [ -z "$last_run" ]; then
 	echo "E: last run is not completed?"
