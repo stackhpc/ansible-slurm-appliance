@@ -27,6 +27,12 @@ rm "$tmpdir"/image*.txt
 rl9=$(gh run download -D "$tmpdir" -n image-details-openhpc-RL9 "$last_run" \
 	&& cd "$tmpdir" && cat image-name.txt)
 
+if ! git diff --exit-code environments/.stackhpc/tofu/cluster_image.auto.tfvars.json &> /dev/null; then
+	echo "E: git diff environments/.stackhpc/tofu/cluster_image.auto.tfvars.json found pending changes"
+	echo "Not overwriting local changes. Please call $0 from a clean checkout"
+	exit 1
+fi
+
 cat > environments/.stackhpc/tofu/cluster_image.auto.tfvars.json <<EOF
 {
   "cluster_image": {
@@ -36,7 +42,14 @@ cat > environments/.stackhpc/tofu/cluster_image.auto.tfvars.json <<EOF
 }
 EOF
 
-if [ "$(git diff --raw environments/.stackhpc/tofu/cluster_image.auto.tfvars.json | wc -l)" = 1 ]; then
+if ! git diff --exit-code environments/.stackhpc/tofu/cluster_image.auto.tfvars.json &> /dev/null; then
+
+	if ! git diff --exit-code --cached &> /dev/null; then
+		echo "E: there are already staged changes in your git repository."
+		echo "New fatimage names have been written. Please check changes and commit yourself."
+		exit 1
+	fi
+
 	git add -u environments/.stackhpc/tofu/cluster_image.auto.tfvars.json
 	git commit -m "Bump fatimage
 
