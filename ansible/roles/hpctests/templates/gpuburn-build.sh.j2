@@ -2,7 +2,7 @@
 #SBATCH --nodes=1
 #SBATCH --output=%x.%a.out
 #SBATCH --error=%x.%a.out
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task={{ [_node_cpus | int, 4] | min }}
 #SBATCH --partition={{ hpctests_partition }}
 {%if hpctests_nodes is defined %}
 #SBATCH --nodelist={{ hpctests_computes.stdout_lines[0] }}

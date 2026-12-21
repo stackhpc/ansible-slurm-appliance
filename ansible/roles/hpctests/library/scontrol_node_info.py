@@ -63,8 +63,24 @@ def run_module():  # pylint: disable=missing-function-docstring
         node_info["gpus"] = {}
         if "gres" in node_info:
             gres = node_info["gres"]
-            for g in gres.split(","):
-                m = re.match(r"""^gpu:(.+):([0-9]+)\(S:[0-9]+\)$""", g)
+            # split on commas outside (), to avoid splitting e.g. 'gpu:a100:4(S:0,2)' incorrectly:
+            for g in re.split(r",(?![^(]*\))", gres):
+                m = re.match(
+                    r"""
+                    ^gpu:
+                    (.+):                          # type, e.g. A30
+                    ([0-9]+)                       # count
+                    (?:                            # optional socket info, e.g. (S:0-1,3)
+                        \(S:
+                            [0-9]+(?:-[0-9]+)?             # first number or range
+                            (?:,[0-9]+(?:-[0-9]+)?)*       # any further ones, comma-separated
+                        \)
+                    )?
+                    $
+                """,
+                    g,
+                    re.VERBOSE,
+                )
                 if m:
                     resource, cnt = m.group(1), m.group(2)
                     node_info["gpus"][resource] = int(cnt)

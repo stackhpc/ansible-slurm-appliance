@@ -4,24 +4,10 @@
 
 name: Test extra build
 'on':
-  push:
-    branches:
-      - main
-    paths:
-      - 'environments/.stackhpc/tofu/cluster_image.auto.tfvars.json'
-      - 'ansible/roles/doca/**'
-      - 'ansible/roles/cuda/**'
-      - 'ansible/roles/slurm_recompile/**'
-      - 'ansible/roles/lustre/**'
-      - '.github/workflows/extra.yml'
+  # NB: no `paths:` filters here - they would apply to the whole PR diff. Instead
+  # the `changes` job below holds the single list of paths and checks only the
+  # last push.
   pull_request:
-    paths:
-      - 'environments/.stackhpc/tofu/cluster_image.auto.tfvars.json'
-      - 'ansible/roles/doca/**'
-      - 'ansible/roles/cuda/**'
-      - 'ansible/roles/slurm_recompile/**'
-      - 'ansible/roles/lustre/**'
-      - '.github/workflows/extra.yml'
   workflow_dispatch:
     # checkov:skip=CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
     inputs:
@@ -44,8 +30,82 @@ name: Test extra build
 permissions: {}
 
 jobs:
+  changes:
+    # Decide whether the build job should run, based on which files changed:
+    #   - PR opened/reopened: whole PR (PR base...PR head).
+    #   - PR push (synchronize): only that push (before..PR head), where `before`
+    #     is the previous PR tip and PR head is the new tip (NB: not github.sha,
+    #     which is the synthetic merge commit on pull_request events).
+    #     If `before` is unreachable (force-push), falls back to the whole PR.
+    #   - Push to main: before..sha. As PRs are squash-merged this is the whole
+    #     PR's diff. If `before` is unusable, builds.
+    #   - workflow_dispatch: always builds.
+    # Skipping the build job counts as passing for required checks.
+    name: check-paths
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.filter.outputs.build }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # need history for `before` and PR base commits
+
+      # NB: dorny/paths-filter is not used as it ignores `base` for pull_request
+      # events and always diffs the whole PR.
+      - id: filter
+        run: |
+          # Git pathspecs triggering a build - NB: quote these to avoid shell expansion!
+          paths=(
+            'environments/.stackhpc/tofu/cluster_image.auto.tfvars.json'
+            'ansible/roles/doca/**'
+            'ansible/roles/cuda/**'
+            'ansible/roles/slurm_recompile/**'
+            'ansible/roles/lustre/**'
+            '.github/workflows/extra.yml'
+          )
+
+          range=''
+          if [[ $EVENT_NAME == pull_request ]]; then
+            if [[ $ACTION == synchronize ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              range="${BEFORE}..${PR_HEAD}"  # last push only
+            else
+              range="${PR_BASE}...${PR_HEAD}"  # whole PR (opened, reopened, or unreachable `before` after force-push)
+            fi
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            range="${BEFORE}..${SHA}"  # push to main
+          fi
+
+          if [[ -z $range ]]; then
+            echo "No usable range - building"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Comparing ${range}"
+          changed=$(git diff --name-only "$range" -- "${paths[@]}")
+          echo "Matching changed files:"
+          echo "$changed"
+          echo "build=$([[ -n $changed ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+
   doca:
     name: extra-build
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.build == 'true' }}
+    concurrency:
+      # Only one build per PR and image at a time: a new push cancels an in-progress build.
+      # NB: this is job-level, not workflow-level, so a push which doesn't need a build
+      # (job skipped above) does not cancel an in-progress build from an earlier push.
+      # Outside PRs the group is unique per run, so builds never cancel each other.
+      group: extra-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.build.image_name }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: >-
       ${{
         ((github.event.inputs.ci_cloud == 'default' && vars.CI_CLOUD || github.event.inputs.ci_cloud || vars.CI_CLOUD) == 'LEAFCLOUD')
@@ -70,6 +130,8 @@ jobs:
       ARK_PASSWORD: ${{ secrets.ARK_PASSWORD }}
       PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PACKER_ON_ERROR: ${{ github.event.inputs.cleanup_on_failure == 'false' && 'abort' || vars.PACKER_ON_ERROR }}
+      # image named -PRX where X=PR number inside PRs and -R where R=run number otherwise
+      IMAGE_NAME_VERSION: -${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.run_number }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -170,6 +232,23 @@ jobs:
         env:
           SECRETS_CLOUD: ${{ secrets[format('{0}_CLOUDS_YAML', env.CI_CLOUD)] }} # zizmor: ignore[overprovisioned-secrets]
 
+      - name: Delete any existing image from previous builds
+        # Only PR builds have a repeatable name (see IMAGE_NAME_VERSION), so this
+        # ensures only a single image exists per PR. Done early so it happens
+        # before stackhpc.yml needs the image.
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          . venv/bin/activate
+          IMAGE_NAME="${MATRIX_BUILD_IMAGE_NAME}${IMAGE_NAME_VERSION}"
+          ids=$(openstack image list --name "$IMAGE_NAME" -f value -c ID)
+          if [[ -n $ids ]]; then
+            mapfile -t id_array <<< "$ids"
+            echo "Deleting existing ${IMAGE_NAME} images: ${id_array[*]}"
+            openstack image delete "${id_array[@]}"
+          fi
+        env:
+          MATRIX_BUILD_IMAGE_NAME: ${{ matrix.build.image_name }}
+
       - name: Setup environment
         run: |
           . venv/bin/activate
@@ -196,6 +275,7 @@ jobs:
           -var-file="$PKR_VAR_environment_root/${CI_CLOUD}.pkrvars.hcl" \
           -var "source_image_name=$MATRIX_BUILD_SOURCE_IMAGE_NAME" \
           -var "image_name=$MATRIX_BUILD_IMAGE_NAME" \
+          -var "image_name_version=${IMAGE_NAME_VERSION}" \
           -var "inventory_groups=$MATRIX_BUILD_INVENTORY_GROUPS" \
           -var "volume_size=$MATRIX_BUILD_VOLUME_SIZE" \
           openstack.pkr.hcl
@@ -219,20 +299,13 @@ jobs:
           echo "$IMAGE_ID" > image-id.txt
           echo "$IMAGE_NAME" > image-name.txt
 
-      - name: Make image usable for further builds
+      - name: Set min_disk on image
         run: |
           . venv/bin/activate
-          openstack image unset --property signature_verified "${STEPS_MANIFEST_OUTPUTS_IMAGE_ID}" || true
+          IMAGE_ID=$(jq --raw-output '.builds[-1].artifact_id' packer/packer-manifest.json)
+          openstack image set --min-disk "$MATRIX_BUILD_VOLUME_SIZE" "$IMAGE_ID"
         env:
-          STEPS_MANIFEST_OUTPUTS_IMAGE_ID: ${{ steps.manifest.outputs.image-id }}
-
-      - name: Delete image for automatically-run workflows
-        run: |
-          . venv/bin/activate
-          openstack image delete "${STEPS_MANIFEST_OUTPUTS_IMAGE_ID}"
-        if: ${{ github.event_name != 'workflow_dispatch' }}
-        env:
-          STEPS_MANIFEST_OUTPUTS_IMAGE_ID: ${{ steps.manifest.outputs.image-id }}
+          MATRIX_BUILD_VOLUME_SIZE: ${{ matrix.build.volume_size }}
 
       - name: Upload manifest artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -242,3 +315,19 @@ jobs:
             ./image-id.txt
             ./image-name.txt
           overwrite: true
+
+      - name: Delete image outside PRs
+        # Outside PRs nothing consumes the image and the name is unique to this
+        # run, so delete it (including any partial image after a failure).
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        run: |
+          . venv/bin/activate
+          IMAGE_NAME="${MATRIX_BUILD_IMAGE_NAME}${IMAGE_NAME_VERSION}"
+          ids=$(openstack image list --name "$IMAGE_NAME" -f value -c ID)
+          if [[ -n $ids ]]; then
+            mapfile -t id_array <<< "$ids"
+            echo "Deleting ${IMAGE_NAME} images: ${id_array[*]}"
+            openstack image delete "${id_array[@]}"
+          fi
+        env:
+          MATRIX_BUILD_IMAGE_NAME: ${{ matrix.build.image_name }}
