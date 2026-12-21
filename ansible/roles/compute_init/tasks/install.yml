@@ -14,7 +14,8 @@
     - tasks
     - roles
 
-- name: Prepare Inject files from roles
+- name: Prepare directory with files to inject from roles
+  # This is considerably faster than a loop
   delegate_to: localhost
   changed_when: true
   ansible.builtin.shell: |

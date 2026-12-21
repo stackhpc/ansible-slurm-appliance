@@ -211,7 +211,8 @@
         tasks_from: codeserver_compute.yml
       when: "'openondemand_codeserver' in group_names"
 
-    - name: Cleanup Open OnDemand compute
+    - name: Cleanup Open OnDemand compute files
+      # to reduce disk space required *during* build
       ansible.builtin.file:
         name: "{{ item }}"
         state: absent
