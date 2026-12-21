@@ -14,25 +14,35 @@
     - tasks
     - roles
 
-- name: Prepare directory with files to inject from roles
-  # This is considerably faster than a loop
+
+# Following tasks are to avoid the overhead of ansible loops.
+# They change a 11-22s (>0.5s per loop item!) build time to 1s or less.
+
+- name: Prepare temporary directory to stage role files
+  delegate_to: localhost
+  register: _compute_init_stage_dir
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: compute_init-install
+
+- name: Prepare Inject files from roles
   delegate_to: localhost
   changed_when: true
   ansible.builtin.shell: |
-    rm -rf __tmp_inject_files
+    rm -rf "{{ _compute_init_stage_dir.path }}"
     mkdir -p \
-      __tmp_inject_files/files \
-      __tmp_inject_files/roles \
-      __tmp_inject_files/tasks \
-      __tmp_inject_files/templates
+      "{{ _compute_init_stage_dir.path }}"/files \
+      "{{ _compute_init_stage_dir.path }}"/roles \
+      "{{ _compute_init_stage_dir.path }}"/tasks \
+      "{{ _compute_init_stage_dir.path }}"/templates
     cp \
       roles/resolv_conf/templates/resolv.conf.j2 \
       roles/stackhpc.os-manila-mount/templates/ceph.conf.j2 \
       roles/stackhpc.os-manila-mount/templates/ceph.keyring.j2 \
-      __tmp_inject_files/templates/
+      "{{ _compute_init_stage_dir.path }}"/templates/
     cp \
       roles/resolv_conf/files/NetworkManager-dns-none.conf \
-      __tmp_inject_files/files/
+      "{{ _compute_init_stage_dir.path }}"/files/
     cp -r \
       roles/basic_users \
       roles/cacerts \
@@ -46,10 +56,10 @@
       roles/mounts \
       roles/journald \
       roles/kernel_modules \
-      __tmp_inject_files/roles/
+      "{{ _compute_init_stage_dir.path }}"/roles/
     cp \
       roles/tuned/tasks/configure.yml \
-      __tmp_inject_files/tasks/tuned.yml
+      "{{ _compute_init_stage_dir.path }}"/tasks/tuned.yml
   args:
     chdir: "{{ role_path }}/../.."  # this is $APPLIANCES_REPO_ROOT/ansible
   vars:
@@ -57,7 +67,7 @@
 
 - name: Inject files from roles
   ansible.posix.synchronize:
-    src: "{{ role_path }}/../../__tmp_inject_files/"
+    src: "{{ _compute_init_stage_dir.path }}/"
     dest: "/etc/ansible-init/playbooks/"
     archive: true
     rsync_opts:
@@ -70,7 +80,7 @@
 - name: Cleanup Inject files from roles
   delegate_to: localhost
   ansible.builtin.file:
-    path: "{{ role_path }}/../../__tmp_inject_files"
+    path: "{{ _compute_init_stage_dir.path }}"
     state: absent
   vars:
     ansible_python_interpreter: /usr/bin/python3
