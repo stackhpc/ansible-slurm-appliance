@@ -98,8 +98,9 @@ else
   if $convert_raw && [ -f "$upload_file" ] && sha512sum -c <<<"$raw_sha512 $upload_file" &> /dev/null; then
       echo "Image $image_name not found in OpenStack but already downloaded and converted."
   elif [ -f "$image_name" ] && sha512sum -c <<<"$qcow2_sha512 $image_name" &> /dev/null; then
-      [ -f "$upload_file" ] && rm "$upload_file"
       echo "Image $image_name not found in OpenStack but already downloaded."
+      # when not converting to raw, upload_file and image_name are identical, so don't delete in that case.
+      [ "$upload_file" != "$image_name" ] && [ -f "$upload_file" ] && rm "$upload_file"
   else
     echo "Image $image_name not found in OpenStack. Getting it from S3."
     [ -f "$image_name" ] && rm "$image_name"
