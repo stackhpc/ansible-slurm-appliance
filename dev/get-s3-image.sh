@@ -7,15 +7,17 @@
 
 set -e
 
+bucket_name=openhpc-images
 convert_raw=false
 forced_image_id=""
 download_dir="$(pwd)"
 help=false
 keep=false
 
-while getopts ":i:khrd:" Option
+while getopts ":b:i:khrd:" Option
 do
   case $Option in
+    b ) bucket_name="$OPTARG";;
     i ) forced_image_id="$OPTARG";;
     k ) keep=true ;;
     r ) convert_raw=true ;;
@@ -25,8 +27,8 @@ do
 done
 shift $((OPTIND - 1))
 
-if $help || [ -z "$2" ]; then
-echo "Usage: $0 [-h] [-d DOWNLOAD_DIR] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME BUCKET_NAME [MORE_CREATE_OPTIONS...]
+if $help || [ -z "$1" ]; then
+echo "Usage: $0 [-h] [-b BUCKET_NAME] [-d DOWNLOAD_DIR] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME [MORE_CREATE_OPTIONS...]
 
 This script looks for an image in OpenStack and if not found, downloads from
 S3 bucket, and then uploads to OpenStack.
@@ -40,6 +42,7 @@ or to check the image has the expected contents.
 Options:
 
   -h  show this help message
+  -b  bucket name to download image from (defaults to $bucket_name)
   -d  download and convert files in this directory
   -i  let OpenStack choose a new image_id (in case there is a conflict)
   -k  keep downloaded and intermediate files
@@ -51,8 +54,6 @@ exit
 fi
 
 image_name="$1"
-shift
-bucket_name="$1"
 shift
 
 image_url="https://leafcloud.store/swift/v1/AUTH_f39848421b2747148400ad8eeae8d536/$bucket_name/$image_name"
