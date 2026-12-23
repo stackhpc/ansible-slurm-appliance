@@ -9,22 +9,24 @@ set -e
 
 convert_raw=false
 forced_image_id=""
+download_dir="$(pwd)"
 help=false
 keep=false
 
-while getopts ":i:khr" Option
+while getopts ":i:khrd:" Option
 do
   case $Option in
     i ) forced_image_id="$OPTARG";;
     k ) keep=true ;;
     r ) convert_raw=true ;;
+    d ) download_dir="$OPTARG";;
     h | * ) help=true ;;
   esac
 done
 shift $((OPTIND - 1))
 
 if $help || [ -z "$2" ]; then
-echo "Usage: $0 [-h] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME BUCKET_NAME [MORE_CREATE_OPTIONS ...]
+echo "Usage: $0 [-h] [-d DOWNLOAD_DIR] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME BUCKET_NAME [MORE_CREATE_OPTIONS...]
 
 This script looks for an image in OpenStack and if not found, downloads from
 S3 bucket, and then uploads to OpenStack.
@@ -32,12 +34,16 @@ It can convert the downloaded image to raw before uploading it.
 It checks image integrity based on properties on the source S3 object.
 It sets image properties for best performance.
 
+It is safe to call it repeatedly, for instance in case of a download or upload failure,
+or to check the image has the expected contents.
+
 Options:
 
  -h  show this help message
+ -d  download and convert files in this directory
+ -i  let OpenStack choose a new image_id (in case there is a conflict)
  -k  keep downloaded and intermediate files
  -r  convert the image to raw before creating it
- -i  let OpenStack choose a new image_id (in case there is a conflict)
 
  MORE_CREATE_OPTIONS are options passed to openstack image create, eg.
                      '--shared'
@@ -60,14 +66,16 @@ if $convert_raw && ! which qemu-img &> /dev/null; then
   exit 1
 fi
 
+download_file="$download_dir/$image_name"
+
 if $convert_raw; then
   disk_format=raw
   expected_sha512="$raw_sha512"
-  upload_file="$image_name.raw"
+  upload_file="$download_dir/$image_name.raw"
 else
   disk_format=qcow2
   expected_sha512="$qcow2_sha512"
-  upload_file="$image_name"
+  upload_file="$download_file"
 fi
 if [ -n "$forced_image_id" ]; then
   expected_image_id="$forced_image_id"
@@ -97,22 +105,22 @@ else
 
   if $convert_raw && [ -f "$upload_file" ] && sha512sum -c <<<"$raw_sha512 $upload_file" &> /dev/null; then
       echo "Image $image_name not found in OpenStack but already downloaded and converted."
-  elif [ -f "$image_name" ] && sha512sum -c <<<"$qcow2_sha512 $image_name" &> /dev/null; then
+  elif [ -f "$download_file" ] && sha512sum -c <<<"$qcow2_sha512 $download_file" &> /dev/null; then
       echo "Image $image_name not found in OpenStack but already downloaded."
-      # when not converting to raw, upload_file and image_name are identical, so don't delete in that case.
-      [ "$upload_file" != "$image_name" ] && [ -f "$upload_file" ] && rm "$upload_file"
+      # when not converting to raw, upload_file and download_file are identical, so don't delete in that case.
+      [ "$upload_file" != "$download_file" ] && [ -f "$upload_file" ] && rm "$upload_file"
   else
     echo "Image $image_name not found in OpenStack. Getting it from S3."
-    [ -f "$image_name" ] && rm "$image_name"
-      [ -f "$upload_file" ] && rm "$upload_file"
-    wget "$image_url" --progress=dot:giga
-    sha512sum -c <<<"$qcow2_sha512 $image_name"
+    [ -f "$download_file" ] && rm "$download_file"
+    [ -f "$upload_file" ] && rm "$upload_file"
+    wget -O "$download_file" "$image_url" --progress=dot:giga
+    sha512sum -c <<<"$qcow2_sha512 $download_file"
   fi
 
   if $convert_raw && [ ! -f "$upload_file" ]; then
-      echo "Converting image $image_name to raw disk format..."
-      qemu-img convert -O raw "$image_name" "$upload_file"
-      sha512sum -c <<<"$raw_sha512 $upload_file"
+    echo "Converting image $image_name to raw disk format..."
+    qemu-img convert -O raw "$download_file" "$upload_file"
+    sha512sum -c <<<"$raw_sha512 $upload_file"
   fi
 
   echo "Uploading image $image_name to OpenStack..."
@@ -138,8 +146,8 @@ else
   "$mydir/image-set-properties.sh" "$expected_image_id"
 
   if ! $keep; then
-      echo "Cleaning files"
-      rm "$image_name"
-      $convert_raw && rm "$image_name.raw"
+    echo "Cleaning files"
+    if [ -f "$download_file" ]; then rm "$download_file"; fi
+    if [ -f "$upload_file" ]; then rm "$upload_file"; fi
   fi
 fi
