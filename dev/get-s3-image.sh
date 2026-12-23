@@ -24,7 +24,7 @@ done
 shift $((OPTIND - 1))
 
 if $help || [ -z "$2" ]; then
-echo "Usage: $0 [-h] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME BUCKET_NAME [MORE_CREATE_OPTION...]
+echo "Usage: $0 [-h] [-i FORCED_IMAGE_ID] [-k] [-r] IMAGE_NAME BUCKET_NAME [MORE_CREATE_OPTIONS ...]
 
 This script looks for an image in OpenStack and if not found, downloads from
 S3 bucket, and then uploads to OpenStack.
@@ -56,7 +56,7 @@ qcow2_sha512=$(curl -sS -I "$image_url" | grep x-object-meta-stackhpc-qcow2-sha5
 image_id=$(curl -sS -I "$image_url" | grep x-object-meta-stackhpc-image-id | sed 's/.*: //;s/\r//')
 
 if $convert_raw && ! which qemu-img &> /dev/null; then
-  echo "E: needs qemu-img to convert qemu disk format to raw"
+  echo "E: needs qemu-img to convert qcow2 to raw"
   exit 1
 fi
 
