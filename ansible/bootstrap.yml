@@ -131,6 +131,14 @@
         policy: "{{ selinux_policy }}"
       register: sestatus
 
+- hosts: crypto_policies
+  tags: crypto_policies
+  gather_facts: false
+  tasks:
+    - name: Configure crypto-policies
+      ansible.builtin.import_role:
+        name: crypto_policies
+
 - hosts: sshd
   tags: sshd
   gather_facts: false

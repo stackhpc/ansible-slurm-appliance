@@ -2,6 +2,8 @@ collections
 roles/*
 *.pyc
 # Whitelist roles that are checked into this repository.
+!roles/crypto_policies/
+!roles/crypto_policies/**
 !roles/filebeat/
 !roles/filebeat/**
 !roles/kernel_modules/

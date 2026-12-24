@@ -1,0 +1,17 @@
+---
+- name: Get current crypto-policy
+  ansible.builtin.slurp:
+    src: /etc/crypto-policies/config
+  changed_when: false
+  check_mode: false
+  register: _crypto_policies_current
+
+- name: Update crypto-policy
+  become: true
+  changed_when: true
+  when: (_crypto_policies_current.content | b64decode | trim) != crypto_policies_selected_policy
+  ansible.builtin.command:
+    argv:
+      - update-crypto-policies
+      - "--set"
+      - "{{ crypto_policies_selected_policy }}"

@@ -243,3 +243,9 @@ compute
 
 [sbom]
 # Add builder to this group to run syft on the site-built image
+
+[crypto_policies:children]
+# Hosts where the crypto-policies should be configured:
+# keep fatimage there to set it at image build time;
+# add cluster to set it at runtime (not supported in compute_init)
+fatimage
