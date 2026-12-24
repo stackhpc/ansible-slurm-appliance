@@ -14,10 +14,61 @@
     - tasks
     - roles
 
+
+# Following tasks are to avoid the overhead of ansible loops.
+# They change a 11-22s (>0.5s per loop item!) build time to 1s or less.
+
+- name: Prepare temporary directory to stage role files
+  delegate_to: localhost
+  register: _compute_init_stage_dir
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: compute_init-install
+
+- name: Prepare Inject files from roles
+  delegate_to: localhost
+  changed_when: true
+  ansible.builtin.shell: |
+    rm -rf "{{ _compute_init_stage_dir.path }}"
+    mkdir -p \
+      "{{ _compute_init_stage_dir.path }}"/files \
+      "{{ _compute_init_stage_dir.path }}"/roles \
+      "{{ _compute_init_stage_dir.path }}"/tasks \
+      "{{ _compute_init_stage_dir.path }}"/templates
+    cp \
+      roles/resolv_conf/templates/resolv.conf.j2 \
+      roles/stackhpc.os-manila-mount/templates/ceph.conf.j2 \
+      roles/stackhpc.os-manila-mount/templates/ceph.keyring.j2 \
+      "{{ _compute_init_stage_dir.path }}"/templates/
+    cp \
+      roles/resolv_conf/files/NetworkManager-dns-none.conf \
+      "{{ _compute_init_stage_dir.path }}"/files/
+    cp -r \
+      roles/basic_users \
+      roles/cacerts \
+      roles/sssd \
+      roles/sshd \
+      roles/stackhpc.nfs \
+      roles/mrlesmithjr.chrony \
+      roles/lustre \
+      roles/nhc \
+      roles/eessi \
+      roles/mounts \
+      roles/journald \
+      roles/kernel_modules \
+      "{{ _compute_init_stage_dir.path }}"/roles/
+    cp \
+      roles/tuned/tasks/configure.yml \
+      "{{ _compute_init_stage_dir.path }}"/tasks/tuned.yml
+  args:
+    chdir: "{{ role_path }}/../.."  # this is $APPLIANCES_REPO_ROOT/ansible
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+
 - name: Inject files from roles
   ansible.posix.synchronize:
-    src: "{{ item.src }}"
-    dest: "/etc/ansible-init/playbooks/{{ item.dest }}"
+    src: "{{ _compute_init_stage_dir.path }}/"
+    dest: "/etc/ansible-init/playbooks/"
     archive: true
     rsync_opts:
       - "-p"
@@ -25,41 +76,14 @@
     recursive: true
     use_ssh_args: true
   become: true
-  loop:
-    - src: ../../resolv_conf/templates/resolv.conf.j2
-      dest: templates/resolv.conf.j2
-    - src: ../../stackhpc.os-manila-mount/templates/ceph.conf.j2
-      dest: templates/ceph.conf.j2
-    - src: ../../stackhpc.os-manila-mount/templates/ceph.keyring.j2
-      dest: templates/ceph.keyring.j2
-    - src: ../../resolv_conf/files/NetworkManager-dns-none.conf
-      dest: files/NetworkManager-dns-none.conf
-    - src: ../../basic_users
-      dest: roles/
-    - src: ../../cacerts
-      dest: roles/
-    - src: ../../sssd
-      dest: roles/
-    - src: ../../sshd
-      dest: roles/
-    - src: ../../tuned/tasks/configure.yml
-      dest: tasks/tuned.yml
-    - src: ../../stackhpc.nfs
-      dest: roles/
-    - src: ../../mrlesmithjr.chrony
-      dest: roles/
-    - src: ../../lustre
-      dest: roles/
-    - src: ../../nhc
-      dest: roles/
-    - src: ../../eessi
-      dest: roles/
-    - src: ../../mounts
-      dest: roles/
-    - src: ../../journald
-      dest: roles/
-    - src: ../../kernel_modules
-      dest: roles/
+
+- name: Cleanup Inject files from roles
+  delegate_to: localhost
+  ansible.builtin.file:
+    path: "{{ _compute_init_stage_dir.path }}"
+    state: absent
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
 
 - name: Add filter_plugins to ansible.cfg
   ansible.builtin.lineinfile:
