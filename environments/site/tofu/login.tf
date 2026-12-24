@@ -36,6 +36,9 @@ module "login" {
   ip_addresses      = lookup(each.value, "ip_addresses", null)
   server_group_id   = lookup(each.value, "server_group_id", null)
 
+  trunk_subport_networks = lookup(each.value, "trunk_subport_networks", {})
+  use_trunk              = lookup(each.value, "use_trunk", false)
+
   # can't be set for login
   compute_init_enable  = []
   ignore_image_changes = false
@@ -70,7 +73,9 @@ module "login" {
     "additional_cloud_config",
     "additional_cloud_config_vars",
     "security_group_ids",
-    "server_group_id"
+    "server_group_id",
+    "trunk_subport_networks",
+    "use_trunk"
   ]
 
 }
