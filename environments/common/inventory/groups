@@ -258,3 +258,6 @@ doca
 
 [sbom]
 # Add builder to this group to run syft on the site-built image
+
+[crypto_policies]
+# Hosts where the crypto_policies should be configured

@@ -1,0 +1,4 @@
+---
+# Policy to be applied (using update-crypto-policies --set {{ crypto_policies_selected_policy }})
+crypto_policies_selected_policy: >-
+    {{ (ansible_distribution_major_version == "9") | ternary("DEFAULT:PQ", "DEFAULT") }}

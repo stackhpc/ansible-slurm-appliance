@@ -68,6 +68,7 @@ it also requires an image build with the role name added to the
 | bootstrap.yml            | (system users)                | None required - use image build | No                  |
 | bootstrap.yml            | systemd                       | None required - use image build | No                  |
 | bootstrap.yml            | selinux                       | None required - use image build | Maybe [1]           |
+| bootstrap.yml            | crypto_policies               | None required - use image build | Maybe [11]          |
 | bootstrap.yml            | sshd                          | Fully supported                 | No                  |
 | bootstrap.yml            | dnf_repos                     | None at present [2]             | -                   |
 | bootstrap.yml            | cacerts                       | Supported [3]                   | -                   |
@@ -130,6 +131,7 @@ Notes:
 9. Would require `dnf_repos`.
 10. `openhpc` does not need to be added to `compute_init_enable`, this is
     automatically enabled by adding `compute`.
+11. `crypto_policies_selected_policy` is set to `DEFAULT:PQ` in StackHPC RL9 images (resp `DEFAULT` in RL8 images).
 
 ## Approach
 
