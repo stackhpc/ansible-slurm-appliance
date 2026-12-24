@@ -1,6 +1,6 @@
 ---
-alertmanager_version: "0.32.1"  # Latest version at the time of writing. Usually nothing prevents us from bumping alertmanager version.
-alertmanager_checksum: e3ba4a543111dd4bbf436838385cbf88108f0b128a723e61fe97d3569294ad4d
+alertmanager_version: "0.35.1"  # Latest version at the time of writing. Usually nothing prevents us from bumping alertmanager version.
+alertmanager_checksum: 626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069
 
 # Notes about the change from own role alertmanager to prometheus.prometheus.alertmanager:
 # - alertmanager_web_config_file changed to /etc/alertmanager/web_config.yml from /etc/alertmanager/alertmanager-web.yml
