@@ -28,6 +28,8 @@
     dnf builddep -y slurm.spec
     rpmbuild -bb{% if slurm_recompile_with_nvml | bool %} -D "_with_nvml --with-nvml=/usr/local/cuda-{{ cuda_facts_version_short }}/targets/x86_64-linux/"{% endif %} slurm.spec
     dnf reinstall -y /root/rpmbuild/RPMS/x86_64/*.rpm
+    rm -rf /root/rpmbuild
+    rm -f slurm-ohpc-*.src.rpm
   # yamllint enable rule:line-length
   become: true
 
