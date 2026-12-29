@@ -43,6 +43,22 @@
     line: "export PATH=$PATH:$(ls -1d /usr/local/cuda-* | sort -V | tail -1)/bin"
   when: cuda_package_version != 'none'
 
+- name: Override NVIDIA Persistence Daemon to not run on gpu absence
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nvidia-persistenced.service.d/10-gpu-only.conf
+    owner: root
+    group: root
+    mode: "0644"
+    notify: Reload systemd daemons
+    content: |
+      [Unit]
+      # Only start if the nvidia driver is loaded and has bound at least one GPU
+      ConditionPathExistsGlob=/proc/driver/nvidia/gpus/*
+      After=systemd-modules-load.service
+
+      [Service]
+      RestartSec=10
+
 - name: Enable NVIDIA Persistence Daemon
   ansible.builtin.systemd:
     name: nvidia-persistenced
