@@ -15,25 +15,38 @@ roles:
   - src: https://github.com/stackhpc/ansible-role-os-manila-mount.git
     name: stackhpc.os-manila-mount
     version: v29.0.0
-  - src: mrlesmithjr.chrony
+  - src: https://github.com/mrlesmithjr/ansible-chrony.git
+    name: mrlesmithjr.chrony
     version: v0.1.4
 
 collections:
-  - name: containers.podman
+  - name: https://github.com/containers/ansible-podman-collections
+    type: git
     version: 1.16.2
-  - name: community.grafana
+  - name: https://github.com/ansible-collections/community.grafana
+    type: git
     version: 1.5.4
-  - name: ansible.posix
+  - name: https://github.com/ansible-collections/ansible.posix
+    type: git
     version: 1.5.4
-  - name: ansible.netcommon
+  - name: https://github.com/ansible-collections/ansible.netcommon
+    type: git
     version: 5.1.1
-  - name: community.general
+  # Dependency for ansible.netcommon
+  - name: https://github.com/ansible-collections/ansible.utils
+    type: git
+    version: v6.1.1
+  - name: https://github.com/ansible-collections/community.general
+    type: git
     version: 7.1.0
-  - name: community.crypto
+  - name: https://github.com/ansible-collections/community.crypto
+    type: git
     version: 2.10.0
-  - name: community.mysql
+  - name: https://github.com/ansible-collections/community.mysql
+    type: git
     version: 3.7.2
-  - name: openstack.cloud
+  - name: https://github.com/openstack/ansible-collections-openstack
+    type: git
     version: 2.1.0
   - name: https://github.com/azimuth-cloud/ansible-collection-terraform
     type: git
@@ -43,13 +56,15 @@ collections:
     version: 0.5.0
   # stackhpc.pulp has pulp.squeezer as dependency, any version, but latest
   # requires newer ansible than can install
-  - name: pulp.squeezer
-    version: 0.0.15
-  - name: stackhpc.pulp
-    version: 0.5.5
-  - name: stackhpc.linux
-    version: 1.5.0
-  - name: prometheus.prometheus
-    source: https://github.com/stackhpc/prometheus-community-ansible
+  - name: https://github.com/pulp/squeezer
+    type: git
+    version: v0.0.15
+  - name: https://github.com/stackhpc/ansible-collection-pulp
+    type: git
+    version: v0.5.5
+  - name: https://github.com/stackhpc/ansible-collection-linux
+    type: git
+    version: v1.5.0
+  - name: https://github.com/stackhpc/prometheus-community-ansible
     type: git
     version: 0.30.1+stackhpc.1
