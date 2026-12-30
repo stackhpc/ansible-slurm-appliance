@@ -41,5 +41,5 @@ pip install -r requirements.txt
 ansible --version
 # Install or update ansible dependencies ...
 ansible-galaxy role install -fr requirements.yml -p ansible/roles
-ansible-galaxy collection install -fr requirements.yml -p ansible/collections
+ansible-galaxy collection install --offline -fr requirements.yml -p ansible/collections
 cp requirements.yml requirements.yml.last
